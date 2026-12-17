@@ -1,9 +1,9 @@
-import { TARGET_COLUMNS } from '../config/schema.js';
+import { DEFAULT_SETTINGS, TARGET_COLUMNS } from '../config/schema.js';
 import {
-  buildMappedRows,
   generateXlsBlob,
   getOutputFileName,
 } from '../services/excelWriter.js';
+import { transformAndFilterRows } from '../services/transformers.js';
 
 /**
  * Create a fresh empty mapping object keyed by target column key.
@@ -35,10 +35,12 @@ export function registerColumnMapper(Alpine) {
   Alpine.data('columnMapper', () => ({
     targetColumns: TARGET_COLUMNS,
     mapping: createEmptyMapping(),
+    ownershipColIndex: '',
     isConverting: false,
     downloadUrl: null,
     outputFileName: '',
     convertError: null,
+    conversionStats: null,
 
     init() {
       this.$watch('$store.conversion.parsedData', () => {
@@ -63,6 +65,9 @@ export function registerColumnMapper(Alpine) {
           selectedElsewhere.add(String(value));
         }
       }
+      if (targetKey !== 'ownershipFilter' && this.ownershipColIndex !== '') {
+        selectedElsewhere.add(String(this.ownershipColIndex));
+      }
 
       return headers.filter((header) => !selectedElsewhere.has(String(header.index)));
     },
@@ -76,9 +81,11 @@ export function registerColumnMapper(Alpine) {
 
     resetMapping() {
       this.mapping = createEmptyMapping();
+      this.ownershipColIndex = '';
       this.revokeDownloadUrl();
       this.outputFileName = '';
       this.convertError = null;
+      this.conversionStats = null;
     },
 
     async approveAndConvert() {
@@ -91,15 +98,33 @@ export function registerColumnMapper(Alpine) {
       this.revokeDownloadUrl();
       this.outputFileName = '';
       this.convertError = null;
+      this.conversionStats = null;
 
       try {
         // Yield to let the browser paint the loading state before synchronous SheetJS work.
         await new Promise((resolve) => setTimeout(resolve, 50));
 
         const numericMapping = toNumericMapping(this.mapping);
-        const mappedRows = buildMappedRows(parsedData.rows, this.targetColumns, numericMapping);
-        const blob = generateXlsBlob(this.targetColumns, mappedRows);
+        const ownershipColIndex =
+          this.ownershipColIndex === '' ||
+          this.ownershipColIndex === null ||
+          this.ownershipColIndex === undefined
+            ? null
+            : Number(this.ownershipColIndex);
 
+        const { validRows, stats } = transformAndFilterRows(
+          parsedData.rows,
+          this.targetColumns,
+          numericMapping,
+          {
+            ownershipColIndex,
+            minYear: DEFAULT_SETTINGS.minRecordingYear,
+            minOwnership: DEFAULT_SETTINGS.minOwnershipPercent,
+          }
+        );
+        const blob = generateXlsBlob(this.targetColumns, validRows);
+
+        this.conversionStats = stats;
         this.downloadUrl = URL.createObjectURL(blob);
         this.outputFileName = getOutputFileName(parsedData.fileName);
       } catch (err) {

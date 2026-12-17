@@ -1,0 +1,228 @@
+/**
+ * Check whether a spreadsheet cell value is non-empty after trimming whitespace.
+ *
+ * @param {*} value
+ * @returns {boolean}
+ */
+function isNonEmptyCell(value) {
+  return value !== null && value !== undefined && String(value).trim() !== '';
+}
+
+/**
+ * Format a raw duration value into a 6-digit `hhmmss` string.
+ * Supports colon-separated strings (`'3:50'`, `'00:3:50'`, `'01:02:03'`),
+ * Excel fractional day numbers (`0 < val < 1`), and pure digit strings (`'350'`, `'000350'`).
+ * Returns `''` for empty or unparseable values.
+ *
+ * @param {*} rawValue
+ * @returns {string}
+ */
+export function formatDurationHhmmss(rawValue) {
+  if (rawValue === null || rawValue === undefined) {
+    return '';
+  }
+
+  if (typeof rawValue === 'number') {
+    if (!Number.isFinite(rawValue)) {
+      return '';
+    }
+    if (rawValue > 0 && rawValue < 1) {
+      const totalSeconds = Math.round(rawValue * 86400);
+      const hh = Math.floor(totalSeconds / 3600);
+      const mm = Math.floor((totalSeconds % 3600) / 60);
+      const ss = totalSeconds % 60;
+      return `${String(hh).padStart(2, '0')}${String(mm).padStart(2, '0')}${String(ss).padStart(2, '0')}`;
+    }
+    if (!Number.isInteger(rawValue) || rawValue < 0) {
+      return '';
+    }
+  }
+
+  const str = String(rawValue).trim();
+  if (!str) {
+    return '';
+  }
+
+  if (str.includes(':')) {
+    const parts = str.split(':').map((part) => part.trim());
+    if (parts.length !== 2 && parts.length !== 3) {
+      return '';
+    }
+    if (parts.some((part) => !/^\d+$/.test(part))) {
+      return '';
+    }
+
+    const [hhStr, mmStr, ssStr] = parts.length === 2 ? ['00', parts[0], parts[1]] : parts;
+    const hh = Number(hhStr);
+    const mm = Number(mmStr);
+    const ss = Number(ssStr);
+
+    if (hh < 0 || mm < 0 || mm >= 60 || ss < 0 || ss >= 60) {
+      return '';
+    }
+
+    return `${String(hh).padStart(2, '0')}${String(mm).padStart(2, '0')}${String(ss).padStart(2, '0')}`;
+  }
+
+  if (/^\d{3,6}$/.test(str)) {
+    return str.padStart(6, '0');
+  }
+
+  return '';
+}
+
+/**
+ * Parse a 4-digit recording year (`1000`–`9999`) from a raw cell value.
+ * Returns `null` if empty or not a valid 4-digit year.
+ *
+ * @param {*} rawValue
+ * @returns {number | null}
+ */
+export function parseYear(rawValue) {
+  if (rawValue === null || rawValue === undefined) {
+    return null;
+  }
+
+  if (typeof rawValue === 'number') {
+    return Number.isInteger(rawValue) && rawValue >= 1000 && rawValue <= 9999 ? rawValue : null;
+  }
+
+  const str = String(rawValue).trim();
+  if (!/^\d{4}$/.test(str)) {
+    return null;
+  }
+
+  const year = Number(str);
+  return year >= 1000 && year <= 9999 ? year : null;
+}
+
+/**
+ * Parse an ownership percentage from `'100%'`, `'100'`, `100`, or Excel decimals (`1`, `0.5`).
+ * Numeric values `<= 1` (without a `%` sign) are treated as Excel percentage decimals and multiplied by 100.
+ * Returns `null` if empty or unparseable.
+ *
+ * @param {*} rawValue
+ * @returns {number | null}
+ */
+export function parseOwnershipPercent(rawValue) {
+  if (rawValue === null || rawValue === undefined) {
+    return null;
+  }
+
+  if (typeof rawValue === 'number') {
+    if (!Number.isFinite(rawValue)) {
+      return null;
+    }
+    return rawValue <= 1 ? rawValue * 100 : rawValue;
+  }
+
+  const str = String(rawValue).trim();
+  if (!str) {
+    return null;
+  }
+
+  if (str.endsWith('%')) {
+    const numStr = str.slice(0, -1).trim();
+    if (!/^-?\d+(\.\d+)?$/.test(numStr)) {
+      return null;
+    }
+    const num = Number(numStr);
+    return Number.isFinite(num) ? num : null;
+  }
+
+  if (!/^-?\d+(\.\d+)?$/.test(str)) {
+    return null;
+  }
+
+  const num = Number(str);
+  if (!Number.isFinite(num)) {
+    return null;
+  }
+
+  return num <= 1 ? num * 100 : num;
+}
+
+/**
+ * Filter source rows by recording year and ownership percentage, and transform mapped columns.
+ * Blank cells in `recordingYear` or `ownershipColIndex` do not cause the row to be skipped.
+ *
+ * @param {Array<Array<*>>} sourceRows
+ * @param {Array<{ key: string, label: string, defaultEmpty?: boolean }>} targetColumns
+ * @param {Record<string, number | null | undefined>} mapping
+ * @param {{ ownershipColIndex?: number | null, minYear?: number, minOwnership?: number }} [options]
+ * @returns {{
+ *   validRows: Array<Array<string>>,
+ *   stats: {
+ *     originalCount: number,
+ *     copiedCount: number,
+ *     skippedCount: number,
+ *     skipReasons: { before1965: number, lowOwnership: number }
+ *   }
+ * }}
+ */
+export function transformAndFilterRows(sourceRows, targetColumns, mapping, options = {}) {
+  const { ownershipColIndex = null, minYear = 1965, minOwnership = 100 } = options;
+
+  let before1965 = 0;
+  let lowOwnership = 0;
+  const validRows = [];
+
+  const yearColIndex = mapping?.recordingYear;
+
+  for (const row of sourceRows) {
+    if (yearColIndex !== null && yearColIndex !== undefined) {
+      const rawYear = row[yearColIndex];
+      if (isNonEmptyCell(rawYear)) {
+        const year = parseYear(rawYear);
+        if (year !== null && year < minYear) {
+          before1965 += 1;
+          continue;
+        }
+      }
+    }
+
+    if (ownershipColIndex !== null && ownershipColIndex !== undefined) {
+      const rawOwnership = row[ownershipColIndex];
+      if (isNonEmptyCell(rawOwnership)) {
+        const ownership = parseOwnershipPercent(rawOwnership);
+        if (ownership !== null && ownership < minOwnership) {
+          lowOwnership += 1;
+          continue;
+        }
+      }
+    }
+
+    const outputRow = targetColumns.map((targetCol) => {
+      const sourceIndex = mapping?.[targetCol.key];
+      if (sourceIndex === null || sourceIndex === undefined) {
+        return '';
+      }
+
+      const rawValue = row[sourceIndex];
+      if (targetCol.key === 'duration') {
+        return formatDurationHhmmss(rawValue);
+      }
+
+      if (rawValue === undefined || rawValue === null) {
+        return '';
+      }
+
+      return String(rawValue).trim();
+    });
+
+    validRows.push(outputRow);
+  }
+
+  return {
+    validRows,
+    stats: {
+      originalCount: sourceRows.length,
+      copiedCount: validRows.length,
+      skippedCount: before1965 + lowOwnership,
+      skipReasons: {
+        before1965,
+        lowOwnership,
+      },
+    },
+  };
+}

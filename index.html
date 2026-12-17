@@ -126,6 +126,27 @@
                       </td>
                     </tr>
                   </template>
+                  <tr>
+                    <td class="mapper-col-letter">—</td>
+                    <td class="mapper-col-label">אחוזי בעלות (לסינון בלבד, אופציונלי)</td>
+                    <td>
+                      <select
+                        class="mapper-select"
+                        x-model="ownershipColIndex"
+                        aria-label="אחוזי בעלות (לסינון בלבד, אופציונלי)"
+                      >
+                        <option value="">-- ללא סינון --</option>
+                        <template x-for="h in availableHeadersFor('ownershipFilter')" :key="h.index">
+                          <option
+                            :value="String(h.index)"
+                            :selected="ownershipColIndex === String(h.index)"
+                            dir="auto"
+                            x-text="h.displayLabel"
+                          ></option>
+                        </template>
+                      </select>
+                    </td>
+                  </tr>
                 </tbody>
               </table>
             </div>
