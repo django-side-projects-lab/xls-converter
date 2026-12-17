@@ -85,6 +85,98 @@
               </button>
             </div>
           </div>
+
+          <div
+            x-data="columnMapper"
+            x-show="$store.conversion.parsedData && !$store.conversion.isParsing"
+            class="column-mapper"
+          >
+            <h2 class="mapper-heading">מיפוי עמודות</h2>
+
+            <div class="mapper-table-wrapper">
+              <table class="mapper-table">
+                <thead>
+                  <tr>
+                    <th>עמודה</th>
+                    <th>שם שדה יעד</th>
+                    <th>עמודת מקור בקובץ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template x-for="col in targetColumns" :key="col.key">
+                    <tr>
+                      <td class="mapper-col-letter" x-text="col.col"></td>
+                      <td class="mapper-col-label" x-text="col.label"></td>
+                      <td>
+                        <select
+                          class="mapper-select"
+                          x-model="mapping[col.key]"
+                          :aria-label="col.label"
+                        >
+                          <option value="">-- השאר ריק / לא ממופה --</option>
+                          <template x-for="h in availableHeadersFor(col.key)" :key="h.index">
+                            <option
+                              :value="String(h.index)"
+                              :selected="mapping[col.key] === String(h.index)"
+                              dir="auto"
+                              x-text="h.displayLabel"
+                            ></option>
+                          </template>
+                        </select>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="mapper-actions">
+              <button
+                type="button"
+                class="btn"
+                :disabled="isConverting"
+                @click="approveAndConvert()"
+              >
+                אשר והמר
+              </button>
+              <button
+                type="button"
+                class="btn btn-secondary"
+                :disabled="isConverting"
+                @click="resetMapping()"
+              >
+                איפוס מיפוי
+              </button>
+            </div>
+
+            <div
+              class="upload-loading"
+              x-show="isConverting"
+              role="status"
+              aria-live="polite"
+            >
+              <span class="spinner" aria-hidden="true"></span>
+              <span>ממיר את הקובץ ל-XLS...</span>
+            </div>
+
+            <div
+              class="alert-error"
+              x-show="convertError"
+              role="alert"
+              x-text="convertError"
+            ></div>
+
+            <div class="download-box" x-show="downloadUrl && !isConverting">
+              <span class="download-ready-text">הקובץ מוכן להורדה:</span>
+              <a
+                class="btn btn-success"
+                :href="downloadUrl"
+                :download="outputFileName"
+              >
+                הורד קובץ ‎.xls
+              </a>
+            </div>
+          </div>
         </section>
 
         <section x-show="$store.router.current === 'presets'" x-cloak>
