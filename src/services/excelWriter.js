@@ -27,14 +27,45 @@ export function buildMappedRows(sourceRows, targetColumns, mapping) {
 }
 
 /**
+ * Build the `סיכום` summary worksheet for a single output part.
+ *
+ * @param {{
+ *   originalCount: number,
+ *   validRows: Array<Array<*>>,
+ *   skippedCount: number,
+ *   skipReasons?: { before1965?: number, lowOwnership?: number }
+ * }} part
+ * @returns {import('xlsx').WorkSheet}
+ */
+function createSummaryWorksheet(part) {
+  const aoa = [
+    ['מספר השורות המקוריות (בחלק זה)', part.originalCount],
+    ['מספר השורות שהועתקו', part.validRows.length],
+    ['מספר הקלטות שלא הועתקו', part.skippedCount],
+    [],
+    ['סיבה', 'כמות'],
+    ['שנת הקלטה לפני 1965', part.skipReasons?.before1965 ?? 0],
+    ['אחוזי בעלות מתחת ל-100%', part.skipReasons?.lowOwnership ?? 0],
+  ];
+  return XLSX.utils.aoa_to_sheet(aoa);
+}
+
+/**
  * Generate an Excel 97-2003 (`.xls`) Blob from target column definitions and mapped rows.
+ * Optionally appends a second `סיכום` worksheet when `partStats` is provided.
  *
  * @param {Array<{ key: string, label: string }>} targetColumns
  * @param {Array<Array<*>>} mappedRows
  * @param {string} [sheetName='גיליון1']
+ * @param {{
+ *   originalCount: number,
+ *   validRows: Array<Array<*>>,
+ *   skippedCount: number,
+ *   skipReasons?: { before1965?: number, lowOwnership?: number }
+ * } | null} [partStats=null]
  * @returns {Blob}
  */
-export function generateXlsBlob(targetColumns, mappedRows, sheetName = 'גיליון1') {
+export function generateXlsBlob(targetColumns, mappedRows, sheetName = 'גיליון1', partStats = null) {
   const aoa = [targetColumns.map((col) => col.label), ...mappedRows];
   const ws = XLSX.utils.aoa_to_sheet(aoa);
 
@@ -60,17 +91,47 @@ export function generateXlsBlob(targetColumns, mappedRows, sheetName = 'גילי
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, sheetName);
 
+  if (partStats) {
+    const summaryWs = createSummaryWorksheet(partStats);
+    XLSX.utils.book_append_sheet(wb, summaryWs, 'סיכום');
+  }
+
   const out = XLSX.write(wb, { bookType: 'xls', type: 'array' });
   return new Blob([out], { type: 'application/vnd.ms-excel' });
 }
 
 /**
  * Build the converted `.xls` filename by stripping the original extension.
+ * Part 0 uses `${base}_converted.xls`; subsequent parts use `${base}_converted_${index + 1}.xls`.
  *
  * @param {string} originalName
+ * @param {number} [partIndex=0]
  * @returns {string}
  */
-export function getOutputFileName(originalName) {
+export function getOutputFileName(originalName, partIndex = 0) {
   const baseName = String(originalName || 'output').replace(/\.[^./\\]+$/, '');
-  return `${baseName}_converted.xls`;
+  return partIndex === 0
+    ? `${baseName}_converted.xls`
+    : `${baseName}_converted_${partIndex + 1}.xls`;
+}
+
+/**
+ * Generate one `.xls` file (data sheet + `סיכום` summary sheet) per split part.
+ *
+ * @param {Array<{
+ *   originalCount: number,
+ *   validRows: Array<Array<string>>,
+ *   skippedCount: number,
+ *   skipReasons: { before1965: number, lowOwnership: number }
+ * }>} parts
+ * @param {Array<{ key: string, label: string }>} targetColumns
+ * @param {string} baseFileName
+ * @returns {Array<{ fileName: string, blob: Blob, rowCount: number }>}
+ */
+export function generateXlsFiles(parts, targetColumns, baseFileName) {
+  return parts.map((part, index) => ({
+    fileName: getOutputFileName(baseFileName, index),
+    blob: generateXlsBlob(targetColumns, part.validRows, 'גיליון1', part),
+    rowCount: part.validRows.length,
+  }));
 }

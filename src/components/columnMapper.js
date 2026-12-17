@@ -1,9 +1,6 @@
 import { DEFAULT_SETTINGS, TARGET_COLUMNS } from '../config/schema.js';
-import {
-  generateXlsBlob,
-  getOutputFileName,
-} from '../services/excelWriter.js';
-import { transformAndFilterRows } from '../services/transformers.js';
+import { generateXlsFiles } from '../services/excelWriter.js';
+import { transformAndSplitParts } from '../services/transformers.js';
 
 /**
  * Create a fresh empty mapping object keyed by target column key.
@@ -37,8 +34,7 @@ export function registerColumnMapper(Alpine) {
     mapping: createEmptyMapping(),
     ownershipColIndex: '',
     isConverting: false,
-    downloadUrl: null,
-    outputFileName: '',
+    generatedFiles: [],
     convertError: null,
     conversionStats: null,
 
@@ -72,18 +68,19 @@ export function registerColumnMapper(Alpine) {
       return headers.filter((header) => !selectedElsewhere.has(String(header.index)));
     },
 
-    revokeDownloadUrl() {
-      if (this.downloadUrl) {
-        URL.revokeObjectURL(this.downloadUrl);
-        this.downloadUrl = null;
+    revokeDownloadUrls() {
+      for (const file of this.generatedFiles) {
+        if (file.url) {
+          URL.revokeObjectURL(file.url);
+        }
       }
+      this.generatedFiles = [];
     },
 
     resetMapping() {
       this.mapping = createEmptyMapping();
       this.ownershipColIndex = '';
-      this.revokeDownloadUrl();
-      this.outputFileName = '';
+      this.revokeDownloadUrls();
       this.convertError = null;
       this.conversionStats = null;
     },
@@ -95,8 +92,7 @@ export function registerColumnMapper(Alpine) {
       }
 
       this.isConverting = true;
-      this.revokeDownloadUrl();
-      this.outputFileName = '';
+      this.revokeDownloadUrls();
       this.convertError = null;
       this.conversionStats = null;
 
@@ -112,7 +108,7 @@ export function registerColumnMapper(Alpine) {
             ? null
             : Number(this.ownershipColIndex);
 
-        const { validRows, stats } = transformAndFilterRows(
+        const { parts, stats } = transformAndSplitParts(
           parsedData.rows,
           this.targetColumns,
           numericMapping,
@@ -122,11 +118,14 @@ export function registerColumnMapper(Alpine) {
             minOwnership: DEFAULT_SETTINGS.minOwnershipPercent,
           }
         );
-        const blob = generateXlsBlob(this.targetColumns, validRows);
+        const files = generateXlsFiles(parts, this.targetColumns, parsedData.fileName);
 
         this.conversionStats = stats;
-        this.downloadUrl = URL.createObjectURL(blob);
-        this.outputFileName = getOutputFileName(parsedData.fileName);
+        this.generatedFiles = files.map((file) => ({
+          fileName: file.fileName,
+          url: URL.createObjectURL(file.blob),
+          rowCount: file.rowCount,
+        }));
       } catch (err) {
         this.convertError = err?.message || 'אירעה שגיאה בעת המרת הקובץ.';
       } finally {

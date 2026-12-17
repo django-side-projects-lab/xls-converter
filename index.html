@@ -187,15 +187,57 @@
               x-text="convertError"
             ></div>
 
-            <div class="download-box" x-show="downloadUrl && !isConverting">
-              <span class="download-ready-text">הקובץ מוכן להורדה:</span>
-              <a
-                class="btn btn-success"
-                :href="downloadUrl"
-                :download="outputFileName"
-              >
-                הורד קובץ ‎.xls
-              </a>
+            <div class="download-box" x-show="generatedFiles.length > 0 && !isConverting">
+              <div class="conversion-summary" x-show="conversionStats">
+                <div class="conversion-summary-title">סיכום המרה</div>
+                <div class="conversion-summary-stats">
+                  <span>
+                    שורות מקוריות:
+                    <strong x-text="conversionStats?.originalCount ?? 0"></strong>
+                  </span>
+                  <span>
+                    שורות שהועתקו:
+                    <strong x-text="conversionStats?.copiedCount ?? 0"></strong>
+                  </span>
+                  <span>
+                    שורות שדולגו:
+                    <strong x-text="conversionStats?.skippedCount ?? 0"></strong>
+                  </span>
+                </div>
+                <div
+                  class="conversion-summary-breakdown"
+                  x-show="(conversionStats?.skippedCount ?? 0) > 0"
+                >
+                  <span>
+                    שנת הקלטה לפני 1965:
+                    <strong x-text="conversionStats?.skipReasons?.before1965 ?? 0"></strong>
+                  </span>
+                  <span>
+                    אחוזי בעלות מתחת ל-100%:
+                    <strong x-text="conversionStats?.skipReasons?.lowOwnership ?? 0"></strong>
+                  </span>
+                </div>
+              </div>
+
+              <div class="download-files-list">
+                <template x-for="file in generatedFiles" :key="file.fileName">
+                  <div class="download-file-item">
+                    <div class="download-file-info">
+                      <span class="download-file-name" dir="ltr" x-text="file.fileName"></span>
+                      <span class="download-file-meta">
+                        (<span x-text="file.rowCount"></span> שורות)
+                      </span>
+                    </div>
+                    <a
+                      class="btn btn-success"
+                      :href="file.url"
+                      :download="file.fileName"
+                    >
+                      הורד קובץ ‎.xls
+                    </a>
+                  </div>
+                </template>
+              </div>
             </div>
           </div>
         </section>

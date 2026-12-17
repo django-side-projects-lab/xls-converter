@@ -142,6 +142,84 @@ export function parseOwnershipPercent(rawValue) {
   return num <= 1 ? num * 100 : num;
 }
 
+export const MAX_DATA_ROWS = 65535;
+
+/**
+ * Evaluate and transform a single source row against filtering rules and column mapping.
+ *
+ * @param {Array<*>} row
+ * @param {Array<{ key: string, label: string, defaultEmpty?: boolean }>} targetColumns
+ * @param {Record<string, number | null | undefined>} mapping
+ * @param {{ ownershipColIndex?: number | null, minYear?: number, minOwnership?: number }} options
+ * @returns {{ skipReason: 'before1965' | 'lowOwnership' } | { outputRow: Array<string> }}
+ */
+function processSourceRow(row, targetColumns, mapping, options) {
+  const { ownershipColIndex = null, minYear = 1965, minOwnership = 100 } = options;
+  const yearColIndex = mapping?.recordingYear;
+
+  if (yearColIndex !== null && yearColIndex !== undefined) {
+    const rawYear = row[yearColIndex];
+    if (isNonEmptyCell(rawYear)) {
+      const year = parseYear(rawYear);
+      if (year !== null && year < minYear) {
+        return { skipReason: 'before1965' };
+      }
+    }
+  }
+
+  if (ownershipColIndex !== null && ownershipColIndex !== undefined) {
+    const rawOwnership = row[ownershipColIndex];
+    if (isNonEmptyCell(rawOwnership)) {
+      const ownership = parseOwnershipPercent(rawOwnership);
+      if (ownership !== null && ownership < minOwnership) {
+        return { skipReason: 'lowOwnership' };
+      }
+    }
+  }
+
+  const outputRow = targetColumns.map((targetCol) => {
+    const sourceIndex = mapping?.[targetCol.key];
+    if (sourceIndex === null || sourceIndex === undefined) {
+      return '';
+    }
+
+    const rawValue = row[sourceIndex];
+    if (targetCol.key === 'duration') {
+      return formatDurationHhmmss(rawValue);
+    }
+
+    if (rawValue === undefined || rawValue === null) {
+      return '';
+    }
+
+    return String(rawValue).trim();
+  });
+
+  return { outputRow };
+}
+
+/**
+ * Create a fresh part accumulator for split output files.
+ *
+ * @returns {{
+ *   originalCount: number,
+ *   validRows: Array<Array<string>>,
+ *   skippedCount: number,
+ *   skipReasons: { before1965: number, lowOwnership: number }
+ * }}
+ */
+function createPartAccumulator() {
+  return {
+    originalCount: 0,
+    validRows: [],
+    skippedCount: 0,
+    skipReasons: {
+      before1965: 0,
+      lowOwnership: 0,
+    },
+  };
+}
+
 /**
  * Filter source rows by recording year and ownership percentage, and transform mapped columns.
  * Blank cells in `recordingYear` or `ownershipColIndex` do not cause the row to be skipped.
@@ -161,56 +239,22 @@ export function parseOwnershipPercent(rawValue) {
  * }}
  */
 export function transformAndFilterRows(sourceRows, targetColumns, mapping, options = {}) {
-  const { ownershipColIndex = null, minYear = 1965, minOwnership = 100 } = options;
-
   let before1965 = 0;
   let lowOwnership = 0;
   const validRows = [];
 
-  const yearColIndex = mapping?.recordingYear;
-
   for (const row of sourceRows) {
-    if (yearColIndex !== null && yearColIndex !== undefined) {
-      const rawYear = row[yearColIndex];
-      if (isNonEmptyCell(rawYear)) {
-        const year = parseYear(rawYear);
-        if (year !== null && year < minYear) {
-          before1965 += 1;
-          continue;
-        }
-      }
+    const result = processSourceRow(row, targetColumns, mapping, options);
+    if (result.skipReason === 'before1965') {
+      before1965 += 1;
+      continue;
+    }
+    if (result.skipReason === 'lowOwnership') {
+      lowOwnership += 1;
+      continue;
     }
 
-    if (ownershipColIndex !== null && ownershipColIndex !== undefined) {
-      const rawOwnership = row[ownershipColIndex];
-      if (isNonEmptyCell(rawOwnership)) {
-        const ownership = parseOwnershipPercent(rawOwnership);
-        if (ownership !== null && ownership < minOwnership) {
-          lowOwnership += 1;
-          continue;
-        }
-      }
-    }
-
-    const outputRow = targetColumns.map((targetCol) => {
-      const sourceIndex = mapping?.[targetCol.key];
-      if (sourceIndex === null || sourceIndex === undefined) {
-        return '';
-      }
-
-      const rawValue = row[sourceIndex];
-      if (targetCol.key === 'duration') {
-        return formatDurationHhmmss(rawValue);
-      }
-
-      if (rawValue === undefined || rawValue === null) {
-        return '';
-      }
-
-      return String(rawValue).trim();
-    });
-
-    validRows.push(outputRow);
+    validRows.push(result.outputRow);
   }
 
   return {
@@ -222,6 +266,90 @@ export function transformAndFilterRows(sourceRows, targetColumns, mapping, optio
       skipReasons: {
         before1965,
         lowOwnership,
+      },
+    },
+  };
+}
+
+/**
+ * Filter, transform, and split source rows into parts capped at `maxDataRows` valid rows per part,
+ * tracking exact per-part original, copied, and skipped counts.
+ *
+ * @param {Array<Array<*>>} sourceRows
+ * @param {Array<{ key: string, label: string, defaultEmpty?: boolean }>} targetColumns
+ * @param {Record<string, number | null | undefined>} mapping
+ * @param {{ ownershipColIndex?: number | null, minYear?: number, minOwnership?: number }} [options]
+ * @param {number} [maxDataRows=65535]
+ * @returns {{
+ *   parts: Array<{
+ *     originalCount: number,
+ *     validRows: Array<Array<string>>,
+ *     skippedCount: number,
+ *     skipReasons: { before1965: number, lowOwnership: number }
+ *   }>,
+ *   stats: {
+ *     originalCount: number,
+ *     copiedCount: number,
+ *     skippedCount: number,
+ *     skipReasons: { before1965: number, lowOwnership: number }
+ *   }
+ * }}
+ */
+export function transformAndSplitParts(
+  sourceRows,
+  targetColumns,
+  mapping,
+  options = {},
+  maxDataRows = MAX_DATA_ROWS
+) {
+  const limit = Number.isInteger(maxDataRows) && maxDataRows > 0 ? maxDataRows : MAX_DATA_ROWS;
+  const parts = [];
+  let currentPart = createPartAccumulator();
+
+  let totalCopied = 0;
+  let totalBefore1965 = 0;
+  let totalLowOwnership = 0;
+
+  for (const row of sourceRows) {
+    currentPart.originalCount += 1;
+    const result = processSourceRow(row, targetColumns, mapping, options);
+
+    if (result.skipReason === 'before1965') {
+      currentPart.skippedCount += 1;
+      currentPart.skipReasons.before1965 += 1;
+      totalBefore1965 += 1;
+      continue;
+    }
+
+    if (result.skipReason === 'lowOwnership') {
+      currentPart.skippedCount += 1;
+      currentPart.skipReasons.lowOwnership += 1;
+      totalLowOwnership += 1;
+      continue;
+    }
+
+    currentPart.validRows.push(result.outputRow);
+    totalCopied += 1;
+
+    if (currentPart.validRows.length === limit) {
+      parts.push(currentPart);
+      currentPart = createPartAccumulator();
+    }
+  }
+
+  if (currentPart.originalCount > 0 || parts.length === 0) {
+    parts.push(currentPart);
+  }
+
+  return {
+    parts,
+    stats: {
+      originalCount: sourceRows.length,
+      copiedCount: totalCopied,
+      skippedCount: totalBefore1965 + totalLowOwnership,
+      skipReasons: {
+        before1965: totalBefore1965,
+        lowOwnership: totalLowOwnership,
       },
     },
   };
