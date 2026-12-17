@@ -1,6 +1,5 @@
 import { DEFAULT_SETTINGS, TARGET_COLUMNS } from '../config/schema.js';
-import { generateXlsFiles } from '../services/excelWriter.js';
-import { transformAndSplitParts } from '../services/transformers.js';
+import { runExcelWorker } from '../services/excelWorkerClient.js';
 
 /**
  * Create a fresh empty mapping object keyed by target column key.
@@ -97,9 +96,6 @@ export function registerColumnMapper(Alpine) {
       this.conversionStats = null;
 
       try {
-        // Yield to let the browser paint the loading state before synchronous SheetJS work.
-        await new Promise((resolve) => setTimeout(resolve, 50));
-
         const numericMapping = toNumericMapping(this.mapping);
         const ownershipColIndex =
           this.ownershipColIndex === '' ||
@@ -108,22 +104,28 @@ export function registerColumnMapper(Alpine) {
             ? null
             : Number(this.ownershipColIndex);
 
-        const { parts, stats } = transformAndSplitParts(
-          parsedData.rows,
-          this.targetColumns,
-          numericMapping,
-          {
+        const rawParsedData = typeof Alpine.raw === 'function' ? Alpine.raw(parsedData) : parsedData;
+
+        const response = await runExcelWorker({
+          type: 'convert',
+          rows: rawParsedData.rows,
+          targetColumns: TARGET_COLUMNS,
+          mapping: numericMapping,
+          options: {
             ownershipColIndex,
             minYear: DEFAULT_SETTINGS.minRecordingYear,
             minOwnership: DEFAULT_SETTINGS.minOwnershipPercent,
-          }
-        );
-        const files = generateXlsFiles(parts, this.targetColumns, parsedData.fileName);
+          },
+          baseFileName: rawParsedData.fileName,
+        });
 
+        const { files, stats } = response.payload;
         this.conversionStats = stats;
         this.generatedFiles = files.map((file) => ({
           fileName: file.fileName,
-          url: URL.createObjectURL(file.blob),
+          url: URL.createObjectURL(
+            new Blob([file.buffer], { type: 'application/vnd.ms-excel' })
+          ),
           rowCount: file.rowCount,
         }));
       } catch (err) {

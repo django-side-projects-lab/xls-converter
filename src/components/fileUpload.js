@@ -1,4 +1,4 @@
-import { parseSpreadsheetFile } from '../services/excelReader.js';
+import { runExcelWorker } from '../services/excelWorkerClient.js';
 
 const ALLOWED_EXTENSION_RE = /\.(xls|xlsx)$/i;
 
@@ -38,7 +38,8 @@ export function registerFileUpload(Alpine) {
       store.isParsing = true;
 
       try {
-        store.parsedData = await parseSpreadsheetFile(file);
+        const response = await runExcelWorker({ type: 'parse', file });
+        store.parsedData = response.payload;
       } catch (err) {
         store.parsedData = null;
         store.error = err?.message || 'אירעה שגיאה בעת קריאת הקובץ.';
