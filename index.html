@@ -26,7 +26,65 @@
       <main class="page-content">
         <section x-show="$store.router.current === 'convert'" x-cloak>
           <h1>המרה</h1>
-          <p class="status-text" x-text="'XLS Converter Ready'"></p>
+
+          <div x-data="fileUpload" class="file-upload">
+            <div
+              class="upload-zone"
+              :class="{ 'is-dragging': isDragging }"
+              x-show="!$store.conversion.parsedData && !$store.conversion.isParsing"
+              @dragover.prevent="isDragging = true"
+              @dragleave.prevent="isDragging = false"
+              @drop.prevent="handleDrop($event)"
+            >
+              <p class="upload-title">גרור ושחרר קובץ Excel לכאן</p>
+              <p class="upload-subtitle">או בחר קובץ מהמחשב (‎.xls, ‎.xlsx)</p>
+              <label class="btn">
+                בחר קובץ
+                <input
+                  type="file"
+                  x-ref="fileInput"
+                  accept=".xls,.xlsx"
+                  class="sr-only"
+                  @change="handleFileChange($event)"
+                />
+              </label>
+            </div>
+
+            <div
+              class="upload-loading"
+              x-show="$store.conversion.isParsing"
+              role="status"
+              aria-live="polite"
+            >
+              <span class="spinner" aria-hidden="true"></span>
+              <span>קורא את הקובץ...</span>
+            </div>
+
+            <div
+              class="alert-error"
+              x-show="$store.conversion.error"
+              role="alert"
+              x-text="$store.conversion.error"
+            ></div>
+
+            <div
+              class="file-summary"
+              x-show="$store.conversion.parsedData && !$store.conversion.isParsing"
+            >
+              <div class="file-summary-info">
+                <span class="file-summary-name" x-text="$store.conversion.parsedData?.fileName"></span>
+                <span class="file-summary-meta">
+                  <span x-text="$store.conversion.parsedData?.headers.length ?? 0"></span>
+                  עמודות ·
+                  <span x-text="$store.conversion.parsedData?.totalRows ?? 0"></span>
+                  שורות
+                </span>
+              </div>
+              <button type="button" class="btn btn-secondary" @click="clearFile()">
+                נקה / העלה קובץ אחר
+              </button>
+            </div>
+          </div>
         </section>
 
         <section x-show="$store.router.current === 'presets'" x-cloak>
