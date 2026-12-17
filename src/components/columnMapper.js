@@ -1,5 +1,6 @@
 import { DEFAULT_SETTINGS, TARGET_COLUMNS } from '../config/schema.js';
 import { runExcelWorker } from '../services/excelWorkerClient.js';
+import { addHistoryEntry } from '../services/history.js';
 import { getPresets, savePreset } from '../services/presets.js';
 
 /**
@@ -238,6 +239,15 @@ export function registerColumnMapper(Alpine) {
           ),
           rowCount: file.rowCount,
         }));
+
+        addHistoryEntry({
+          sourceFileName: rawParsedData.fileName,
+          outputFilesCount: files.length,
+          originalCount: stats?.originalCount ?? 0,
+          copiedCount: stats?.copiedCount ?? 0,
+          skippedCount: stats?.skippedCount ?? 0,
+          skipReasons: stats?.skipReasons,
+        });
       } catch (err) {
         this.convertError = err?.message || 'אירעה שגיאה בעת המרת הקובץ.';
       } finally {

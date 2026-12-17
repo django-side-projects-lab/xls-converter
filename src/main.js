@@ -6,6 +6,7 @@ import { registerNavbar } from './components/navbar.js';
 import { registerFileUpload } from './components/fileUpload.js';
 import { registerColumnMapper } from './components/columnMapper.js';
 import { registerPresetsPage } from './components/presetsPage.js';
+import { registerHistoryPage } from './components/historyPage.js';
 
 window.Alpine = Alpine;
 
@@ -15,5 +16,6 @@ registerNavbar(Alpine);
 registerFileUpload(Alpine);
 registerColumnMapper(Alpine);
 registerPresetsPage(Alpine);
+registerHistoryPage(Alpine);
 
 Alpine.start();

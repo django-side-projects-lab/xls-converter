@@ -321,9 +321,56 @@
           </div>
         </section>
 
-        <section x-show="$store.router.current === 'history'" x-cloak>
-          <h1>היסטוריה</h1>
-          <p class="placeholder-text">היסטוריית המרות תופיע כאן.</p>
+        <section x-show="$store.router.current === 'history'" x-data="historyPage" x-cloak>
+          <div class="mapper-header-bar">
+            <h1>היסטוריה</h1>
+            <button
+              type="button"
+              class="btn btn-danger btn-sm"
+              x-show="entries.length > 0"
+              @click="clearAll()"
+            >
+              נקה היסטוריה
+            </button>
+          </div>
+
+          <p class="placeholder-text" x-show="entries.length === 0">
+            אין היסטוריית המרות עדיין.
+          </p>
+
+          <div class="mapper-table-wrapper" x-show="entries.length > 0">
+            <table class="mapper-table history-table">
+              <thead>
+                <tr>
+                  <th>תאריך ושעה</th>
+                  <th>קובץ מקור</th>
+                  <th>קבצי פלט</th>
+                  <th>שורות מקוריות</th>
+                  <th>שורות שהועתקו</th>
+                  <th>שורות שדולגו</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="entry in entries" :key="entry.id">
+                  <tr>
+                    <td class="preset-date-cell" x-text="formatDate(entry.timestamp)"></td>
+                    <td class="preset-name-cell" dir="auto" x-text="entry.sourceFileName"></td>
+                    <td x-text="entry.outputFilesCount"></td>
+                    <td x-text="entry.originalCount"></td>
+                    <td x-text="entry.copiedCount"></td>
+                    <td>
+                      <span x-text="entry.skippedCount"></span>
+                      <span
+                        class="download-file-meta"
+                        x-show="entry.skippedCount > 0"
+                        x-text="`(לפני 1965: ${entry.skipReasons?.before1965 ?? 0}, בעלות: ${entry.skipReasons?.lowOwnership ?? 0})`"
+                      ></span>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <section x-show="$store.router.current === 'settings'" x-cloak>
