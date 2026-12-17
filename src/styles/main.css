@@ -398,3 +398,84 @@ p {
 .btn-success:hover:not(:disabled) {
   background-color: #15803d;
 }
+
+.btn-danger {
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background-color: #b91c1c;
+}
+
+.btn-sm {
+  padding: 0.375rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+.mapper-header-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.preset-load-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.preset-label {
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: #374151;
+}
+
+.preset-select {
+  width: auto;
+  min-width: 12rem;
+}
+
+.preset-save-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
+
+.preset-name-input {
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  color: #1f2937;
+  background-color: #ffffff;
+  min-width: 13rem;
+}
+
+.preset-name-input:focus {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+  border-color: #2563eb;
+}
+
+.preset-feedback {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #15803d;
+}
+
+.preset-name-cell {
+  font-weight: 600;
+  color: #111827;
+}
+
+.preset-date-cell {
+  color: #4b5563;
+  font-size: 0.9rem;
+}

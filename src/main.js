@@ -5,6 +5,7 @@ import { initConversionStore } from './stores/conversionStore.js';
 import { registerNavbar } from './components/navbar.js';
 import { registerFileUpload } from './components/fileUpload.js';
 import { registerColumnMapper } from './components/columnMapper.js';
+import { registerPresetsPage } from './components/presetsPage.js';
 
 window.Alpine = Alpine;
 
@@ -13,5 +14,6 @@ initConversionStore(Alpine);
 registerNavbar(Alpine);
 registerFileUpload(Alpine);
 registerColumnMapper(Alpine);
+registerPresetsPage(Alpine);
 
 Alpine.start();

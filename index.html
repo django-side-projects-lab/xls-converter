@@ -91,7 +91,24 @@
             x-show="$store.conversion.parsedData && !$store.conversion.isParsing"
             class="column-mapper"
           >
-            <h2 class="mapper-heading">מיפוי עמודות</h2>
+            <div class="mapper-header-bar">
+              <h2 class="mapper-heading">מיפוי עמודות</h2>
+              <div class="preset-load-group">
+                <label for="load-preset-select" class="preset-label">טען תבנית:</label>
+                <select
+                  id="load-preset-select"
+                  class="mapper-select preset-select"
+                  x-model="selectedPresetId"
+                  :disabled="presets.length === 0 || isConverting"
+                  @change="applySelectedPreset()"
+                >
+                  <option value="" x-text="presets.length === 0 ? '-- אין תבניות שמורות --' : '-- טען תבנית --'"></option>
+                  <template x-for="preset in presets" :key="preset.id">
+                    <option :value="preset.id" x-text="preset.name"></option>
+                  </template>
+                </select>
+              </div>
+            </div>
 
             <div class="mapper-table-wrapper">
               <table class="mapper-table">
@@ -168,6 +185,26 @@
               >
                 איפוס מיפוי
               </button>
+              <div class="preset-save-group">
+                <input
+                  type="text"
+                  class="preset-name-input"
+                  x-model="presetName"
+                  placeholder="שם תבנית (למשל UMG)"
+                  aria-label="שם תבנית למיפוי"
+                  :disabled="isConverting"
+                  @keydown.enter.prevent="saveAsPreset()"
+                />
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  :disabled="isConverting || !presetName.trim()"
+                  @click="saveAsPreset()"
+                >
+                  שמור כתבנית
+                </button>
+                <span class="preset-feedback" x-show="presetFeedback" x-text="presetFeedback"></span>
+              </div>
             </div>
 
             <div
@@ -242,9 +279,46 @@
           </div>
         </section>
 
-        <section x-show="$store.router.current === 'presets'" x-cloak>
+        <section x-show="$store.router.current === 'presets'" x-data="presetsPage" x-cloak>
           <h1>תבניות מיפוי</h1>
-          <p class="placeholder-text">ניהול תבניות מיפוי יופיע כאן.</p>
+
+          <p class="placeholder-text" x-show="presets.length === 0">
+            אין תבניות שמורות עדיין. ניתן לשמור תבנית בעמוד ההמרה לאחר מיפוי עמודות.
+          </p>
+
+          <div class="mapper-table-wrapper" x-show="presets.length > 0">
+            <table class="mapper-table presets-table">
+              <thead>
+                <tr>
+                  <th>שם תבנית</th>
+                  <th>שדות ממופים</th>
+                  <th>תאריך יצירה</th>
+                  <th>פעולות</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="preset in presets" :key="preset.id">
+                  <tr>
+                    <td class="preset-name-cell" x-text="preset.name"></td>
+                    <td>
+                      <span x-text="mappedCount(preset)"></span>
+                      שדות
+                    </td>
+                    <td class="preset-date-cell" x-text="formatDate(preset.createdAt)"></td>
+                    <td>
+                      <button
+                        type="button"
+                        class="btn btn-danger btn-sm"
+                        @click="removePreset(preset.id)"
+                      >
+                        מחק
+                      </button>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <section x-show="$store.router.current === 'history'" x-cloak>
