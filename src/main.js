@@ -7,6 +7,7 @@ import { registerFileUpload } from './components/fileUpload.js';
 import { registerColumnMapper } from './components/columnMapper.js';
 import { registerPresetsPage } from './components/presetsPage.js';
 import { registerHistoryPage } from './components/historyPage.js';
+import { registerSettingsPage } from './components/settingsPage.js';
 
 window.Alpine = Alpine;
 
@@ -17,5 +18,6 @@ registerFileUpload(Alpine);
 registerColumnMapper(Alpine);
 registerPresetsPage(Alpine);
 registerHistoryPage(Alpine);
+registerSettingsPage(Alpine);
 
 Alpine.start();

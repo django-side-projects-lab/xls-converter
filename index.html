@@ -128,6 +128,7 @@
                         <select
                           class="mapper-select"
                           x-model="mapping[col.key]"
+                          :disabled="col.defaultEmpty"
                           :aria-label="col.label"
                         >
                           <option value="">-- השאר ריק / לא ממופה --</option>
@@ -246,11 +247,11 @@
                   x-show="(conversionStats?.skippedCount ?? 0) > 0"
                 >
                   <span>
-                    שנת הקלטה לפני 1965:
+                    <span x-text="`שנת הקלטה לפני ${activeSettings.minRecordingYear}:`"></span>
                     <strong x-text="conversionStats?.skipReasons?.before1965 ?? 0"></strong>
                   </span>
                   <span>
-                    אחוזי בעלות מתחת ל-100%:
+                    <span x-text="`אחוזי בעלות מתחת ל-${activeSettings.minOwnershipPercent}%:`"></span>
                     <strong x-text="conversionStats?.skipReasons?.lowOwnership ?? 0"></strong>
                   </span>
                 </div>
@@ -373,9 +374,131 @@
           </div>
         </section>
 
-        <section x-show="$store.router.current === 'settings'" x-cloak>
+        <section x-show="$store.router.current === 'settings'" x-data="settingsPage" x-cloak>
           <h1>הגדרות</h1>
-          <p class="placeholder-text">הגדרות מערכת יופיעו כאן.</p>
+
+          <form class="settings-form" @submit.prevent="save()" novalidate>
+            <div class="settings-card">
+              <h2 class="settings-section-title">סינון ופיצול קבצים</h2>
+              <div class="settings-grid">
+                <div class="settings-field">
+                  <label for="setting-min-year" class="settings-label">
+                    שנת הקלטה מינימלית
+                  </label>
+                  <input
+                    id="setting-min-year"
+                    type="number"
+                    class="settings-input"
+                    x-model.number="minRecordingYear"
+                    min="1000"
+                    max="9999"
+                    step="1"
+                    required
+                  />
+                  <span class="settings-hint">ברירת מחדל: 1965</span>
+                </div>
+
+                <div class="settings-field">
+                  <label for="setting-min-ownership" class="settings-label">
+                    אחוז בעלות מינימלי (%)
+                  </label>
+                  <input
+                    id="setting-min-ownership"
+                    type="number"
+                    class="settings-input"
+                    x-model.number="minOwnershipPercent"
+                    min="0"
+                    max="100"
+                    step="any"
+                    required
+                  />
+                  <span class="settings-hint">ברירת מחדל: 100%</span>
+                </div>
+
+                <div class="settings-field">
+                  <label for="setting-max-rows" class="settings-label">
+                    מקסימום שורות לגיליון ‎.xls
+                  </label>
+                  <input
+                    id="setting-max-rows"
+                    type="number"
+                    class="settings-input"
+                    x-model.number="maxRowsPerSheet"
+                    min="2"
+                    :max="maxXlsRows"
+                    step="1"
+                    required
+                  />
+                  <span class="settings-hint">עד 65,536 שורות (כולל כותרת) בפורמט Excel 97-2003</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-card">
+              <h2 class="settings-section-title">עמודות יעד (קובץ פלט)</h2>
+              <div class="mapper-table-wrapper">
+                <table class="mapper-table settings-columns-table">
+                  <thead>
+                    <tr>
+                      <th>עמודה</th>
+                      <th>שם שדה יעד</th>
+                      <th>להשאיר ריק</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <template x-for="col in targetColumns" :key="col.key">
+                      <tr>
+                        <td class="mapper-col-letter" x-text="col.col"></td>
+                        <td>
+                          <input
+                            type="text"
+                            class="settings-col-input"
+                            x-model="col.label"
+                            :aria-label="'שם עמודה ' + col.col"
+                            required
+                          />
+                        </td>
+                        <td>
+                          <label class="settings-checkbox-label">
+                            <input
+                              type="checkbox"
+                              x-model="col.defaultEmpty"
+                            />
+                            <span>להשאיר ריק</span>
+                          </label>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div
+              class="alert-error"
+              x-show="errorMessage"
+              role="alert"
+              x-text="errorMessage"
+            ></div>
+
+            <div class="settings-actions">
+              <button type="submit" class="btn">שמור הגדרות</button>
+              <button
+                type="button"
+                class="btn btn-secondary"
+                @click="resetToDefaults()"
+              >
+                אפס לברירת מחדל
+              </button>
+              <span
+                class="preset-feedback"
+                x-show="successMessage"
+                role="status"
+                aria-live="polite"
+                x-text="successMessage"
+              ></span>
+            </div>
+          </form>
         </section>
       </main>
     </div>

@@ -178,6 +178,10 @@ function processSourceRow(row, targetColumns, mapping, options) {
   }
 
   const outputRow = targetColumns.map((targetCol) => {
+    if (targetCol.defaultEmpty) {
+      return '';
+    }
+
     const sourceIndex = mapping?.[targetCol.key];
     if (sourceIndex === null || sourceIndex === undefined) {
       return '';

@@ -1,24 +1,30 @@
-import { DEFAULT_SETTINGS, TARGET_COLUMNS } from '../config/schema.js';
 import { runExcelWorker } from '../services/excelWorkerClient.js';
 import { addHistoryEntry } from '../services/history.js';
 import { getPresets, savePreset } from '../services/presets.js';
+import { getSettings } from '../services/settings.js';
 
 /**
  * Create a fresh empty mapping object keyed by target column key.
+ * @param {Array<{ key: string }>} targetColumns
  * @returns {Record<string, string>}
  */
-function createEmptyMapping() {
-  return Object.fromEntries(TARGET_COLUMNS.map((col) => [col.key, '']));
+function createEmptyMapping(targetColumns) {
+  return Object.fromEntries(targetColumns.map((col) => [col.key, '']));
 }
 
 /**
  * Convert string-indexed UI mapping into numeric indices (or null) for excelWriter.
  * @param {Record<string, string>} mapping
+ * @param {Array<{ key: string, defaultEmpty?: boolean }>} targetColumns
  * @returns {Record<string, number | null>}
  */
-function toNumericMapping(mapping) {
+function toNumericMapping(mapping, targetColumns) {
   const result = {};
-  for (const col of TARGET_COLUMNS) {
+  for (const col of targetColumns) {
+    if (col.defaultEmpty) {
+      result[col.key] = null;
+      continue;
+    }
     const val = mapping[col.key];
     result[col.key] = val === '' || val === null || val === undefined ? null : Number(val);
   }
@@ -30,9 +36,11 @@ function toNumericMapping(mapping) {
  * @param {import('alpinejs').Alpine} Alpine
  */
 export function registerColumnMapper(Alpine) {
+  const initialSettings = getSettings();
   Alpine.data('columnMapper', () => ({
-    targetColumns: TARGET_COLUMNS,
-    mapping: createEmptyMapping(),
+    activeSettings: initialSettings,
+    targetColumns: initialSettings.targetColumns,
+    mapping: createEmptyMapping(initialSettings.targetColumns),
     ownershipColIndex: '',
     isConverting: false,
     generatedFiles: [],
@@ -51,6 +59,21 @@ export function registerColumnMapper(Alpine) {
       window.addEventListener('presets-changed', () => {
         this.refreshPresets();
       });
+
+      window.addEventListener('settings-changed', () => {
+        this.refreshSettings();
+      });
+    },
+
+    refreshSettings() {
+      const settings = getSettings();
+      this.activeSettings = settings;
+      this.targetColumns = settings.targetColumns;
+      for (const col of this.targetColumns) {
+        if (col.defaultEmpty) {
+          this.mapping[col.key] = '';
+        }
+      }
     },
 
     refreshPresets() {
@@ -72,9 +95,10 @@ export function registerColumnMapper(Alpine) {
       if (!preset || !Array.isArray(headers)) return;
 
       const usedIndices = new Set();
-      const nextMapping = createEmptyMapping();
+      const nextMapping = createEmptyMapping(this.targetColumns);
 
-      for (const col of TARGET_COLUMNS) {
+      for (const col of this.targetColumns) {
+        if (col.defaultEmpty) continue;
         const targetLabel = preset.mappingByHeaderName?.[col.key];
         if (!targetLabel) continue;
 
@@ -118,7 +142,8 @@ export function registerColumnMapper(Alpine) {
       const headerByIndex = new Map(headers.map((h) => [String(h.index), h]));
       const mappingByHeaderName = {};
 
-      for (const col of TARGET_COLUMNS) {
+      for (const col of this.targetColumns) {
+        if (col.defaultEmpty) continue;
         const idx = this.mapping[col.key];
         if (idx !== '' && idx !== null && idx !== undefined) {
           const header = headerByIndex.get(String(idx));
@@ -186,7 +211,7 @@ export function registerColumnMapper(Alpine) {
     },
 
     resetMapping() {
-      this.mapping = createEmptyMapping();
+      this.mapping = createEmptyMapping(this.targetColumns);
       this.ownershipColIndex = '';
       this.selectedPresetId = '';
       this.presetFeedback = '';
@@ -207,7 +232,11 @@ export function registerColumnMapper(Alpine) {
       this.conversionStats = null;
 
       try {
-        const numericMapping = toNumericMapping(this.mapping);
+        const settings = getSettings();
+        this.activeSettings = settings;
+        this.targetColumns = settings.targetColumns;
+
+        const numericMapping = toNumericMapping(this.mapping, settings.targetColumns);
         const ownershipColIndex =
           this.ownershipColIndex === '' ||
           this.ownershipColIndex === null ||
@@ -216,17 +245,19 @@ export function registerColumnMapper(Alpine) {
             : Number(this.ownershipColIndex);
 
         const rawParsedData = typeof Alpine.raw === 'function' ? Alpine.raw(parsedData) : parsedData;
+        const maxDataRows = Math.max(1, settings.maxRowsPerSheet - 1);
 
         const response = await runExcelWorker({
           type: 'convert',
           rows: rawParsedData.rows,
-          targetColumns: TARGET_COLUMNS,
+          targetColumns: settings.targetColumns,
           mapping: numericMapping,
           options: {
             ownershipColIndex,
-            minYear: DEFAULT_SETTINGS.minRecordingYear,
-            minOwnership: DEFAULT_SETTINGS.minOwnershipPercent,
+            minYear: settings.minRecordingYear,
+            minOwnership: settings.minOwnershipPercent,
           },
+          maxDataRows,
           baseFileName: rawParsedData.fileName,
         });
 

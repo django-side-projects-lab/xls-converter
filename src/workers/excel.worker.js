@@ -24,8 +24,14 @@ self.onmessage = async (event) => {
     }
 
     if (data.type === 'convert') {
-      const { rows, targetColumns, mapping, options, baseFileName } = data;
-      const { parts, stats } = transformAndSplitParts(rows, targetColumns, mapping, options);
+      const { rows, targetColumns, mapping, options, maxDataRows, baseFileName } = data;
+      const { parts, stats } = transformAndSplitParts(
+        rows,
+        targetColumns,
+        mapping,
+        options,
+        maxDataRows
+      );
       const generated = generateXlsFiles(parts, targetColumns, baseFileName);
 
       const files = await Promise.all(
