@@ -7,8 +7,43 @@
   </head>
   <body>
     <div id="app" class="container" x-data>
-      <h1>ממיר קבצי XLS</h1>
-      <p class="status-text" x-text="'XLS Converter Ready'"></p>
+      <header x-data="navbar" class="navbar">
+        <div class="navbar-brand">ממיר קבצי XLS</div>
+        <nav class="navbar-nav" aria-label="ניווט ראשי">
+          <template x-for="link in links" :key="link.page">
+            <a
+              :href="link.href"
+              class="nav-link"
+              :class="{ 'is-active': isActive(link.page) }"
+              :aria-current="isActive(link.page) ? 'page' : null"
+              @click.prevent="go(link.page)"
+              x-text="link.label"
+            ></a>
+          </template>
+        </nav>
+      </header>
+
+      <main class="page-content">
+        <section x-show="$store.router.current === 'convert'" x-cloak>
+          <h1>המרה</h1>
+          <p class="status-text" x-text="'XLS Converter Ready'"></p>
+        </section>
+
+        <section x-show="$store.router.current === 'presets'" x-cloak>
+          <h1>תבניות מיפוי</h1>
+          <p class="placeholder-text">ניהול תבניות מיפוי יופיע כאן.</p>
+        </section>
+
+        <section x-show="$store.router.current === 'history'" x-cloak>
+          <h1>היסטוריה</h1>
+          <p class="placeholder-text">היסטוריית המרות תופיע כאן.</p>
+        </section>
+
+        <section x-show="$store.router.current === 'settings'" x-cloak>
+          <h1>הגדרות</h1>
+          <p class="placeholder-text">הגדרות מערכת יופיעו כאן.</p>
+        </section>
+      </main>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>
