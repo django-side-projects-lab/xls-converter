@@ -98,6 +98,15 @@ p {
   color: #111827;
 }
 
+.app-footer {
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid #e5e7eb;
+  text-align: center;
+  font-size: 0.8rem;
+  color: #9ca3af;
+}
+
 .navbar-nav {
   display: flex;
   flex-wrap: wrap;

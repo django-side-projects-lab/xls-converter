@@ -20,4 +20,6 @@ registerPresetsPage(Alpine);
 registerHistoryPage(Alpine);
 registerSettingsPage(Alpine);
 
+Alpine.store('appVersion', import.meta.env.VITE_APP_VERSION || 'dev');
+
 Alpine.start();
