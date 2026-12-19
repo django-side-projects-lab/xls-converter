@@ -14,7 +14,7 @@ function notifyPresetsChanged() {
  *   id: string,
  *   name: string,
  *   headerSignature: string[],
- *   mappingByHeaderName: Record<string, string>,
+ *   mappingByHeaderName: Record<string, string[]>,
  *   ownershipHeaderName: string | null,
  *   createdAt: string
  * }>}
@@ -31,7 +31,7 @@ export function getPresets() {
  *   id?: string,
  *   name: string,
  *   headerSignature?: string[],
- *   mappingByHeaderName?: Record<string, string>,
+ *   mappingByHeaderName?: Record<string, string | string[]>,
  *   ownershipHeaderName?: string | null,
  *   createdAt?: string
  * }} preset
@@ -45,9 +45,12 @@ export function savePreset(preset) {
 
   const cleanMapping = {};
   if (preset.mappingByHeaderName && typeof preset.mappingByHeaderName === 'object') {
-    for (const [key, label] of Object.entries(preset.mappingByHeaderName)) {
-      if (typeof label === 'string' && label.trim() !== '') {
-        cleanMapping[key] = label;
+    for (const [key, value] of Object.entries(preset.mappingByHeaderName)) {
+      const labels = (Array.isArray(value) ? value : [value]).filter(
+        (label) => typeof label === 'string' && label.trim() !== ''
+      );
+      if (labels.length > 0) {
+        cleanMapping[key] = labels;
       }
     }
   }

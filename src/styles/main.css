@@ -322,6 +322,66 @@ p {
   border-color: #2563eb;
 }
 
+.mapper-slot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.mapper-slot-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.mapper-slot-row .mapper-select {
+  flex: 1;
+}
+
+.mapper-slot-remove {
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background-color: #ffffff;
+  color: #6b7280;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.mapper-slot-remove:hover:not(:disabled) {
+  background-color: #fef2f2;
+  border-color: #fca5a5;
+  color: #dc2626;
+}
+
+.mapper-slot-remove:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.mapper-slot-add {
+  align-self: flex-start;
+  padding: 0.3rem 0.6rem;
+  border: 1px dashed #93c5fd;
+  border-radius: 6px;
+  background-color: #eff6ff;
+  color: #2563eb;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.mapper-slot-add:hover:not(:disabled) {
+  background-color: #dbeafe;
+}
+
+.mapper-slot-add:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .mapper-actions {
   display: flex;
   flex-wrap: wrap;

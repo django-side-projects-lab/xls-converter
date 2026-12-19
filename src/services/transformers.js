@@ -149,13 +149,14 @@ export const MAX_DATA_ROWS = 65535;
  *
  * @param {Array<*>} row
  * @param {Array<{ key: string, label: string, defaultEmpty?: boolean }>} targetColumns
- * @param {Record<string, number | null | undefined>} mapping
+ * @param {Record<string, number | Array<number> | null | undefined>} mapping
  * @param {{ ownershipColIndex?: number | null, minYear?: number, minOwnership?: number }} options
  * @returns {{ skipReason: 'before1965' | 'lowOwnership' } | { outputRow: Array<string> }}
  */
 function processSourceRow(row, targetColumns, mapping, options) {
   const { ownershipColIndex = null, minYear = 1965, minOwnership = 100 } = options;
-  const yearColIndex = mapping?.recordingYear;
+  const yearMapped = mapping?.recordingYear;
+  const yearColIndex = Array.isArray(yearMapped) ? yearMapped[0] : yearMapped;
 
   if (yearColIndex !== null && yearColIndex !== undefined) {
     const rawYear = row[yearColIndex];
@@ -182,21 +183,30 @@ function processSourceRow(row, targetColumns, mapping, options) {
       return '';
     }
 
-    const sourceIndex = mapping?.[targetCol.key];
-    if (sourceIndex === null || sourceIndex === undefined) {
+    const mapped = mapping?.[targetCol.key];
+    if (mapped === null || mapped === undefined) {
       return '';
     }
 
-    const rawValue = row[sourceIndex];
-    if (targetCol.key === 'duration') {
-      return formatDurationHhmmss(rawValue);
-    }
+    const sourceIndices = Array.isArray(mapped) ? mapped : [mapped];
 
-    if (rawValue === undefined || rawValue === null) {
-      return '';
-    }
+    const parts = sourceIndices
+      .map((sourceIndex) => {
+        if (sourceIndex === null || sourceIndex === undefined) {
+          return '';
+        }
+        const rawValue = row[sourceIndex];
+        if (targetCol.key === 'duration') {
+          return formatDurationHhmmss(rawValue);
+        }
+        if (rawValue === undefined || rawValue === null) {
+          return '';
+        }
+        return String(rawValue).trim();
+      })
+      .filter((part) => part !== '');
 
-    return String(rawValue).trim();
+    return parts.join('-');
   });
 
   return { outputRow };

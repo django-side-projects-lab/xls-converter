@@ -125,22 +125,49 @@
                       <td class="mapper-col-letter" x-text="col.col"></td>
                       <td class="mapper-col-label" x-text="col.label"></td>
                       <td>
-                        <select
-                          class="mapper-select"
-                          x-model="mapping[col.key]"
-                          :disabled="col.defaultEmpty"
-                          :aria-label="col.label"
-                        >
-                          <option value="">-- השאר ריק / לא ממופה --</option>
-                          <template x-for="h in availableHeadersFor(col.key)" :key="h.index">
-                            <option
-                              :value="String(h.index)"
-                              :selected="mapping[col.key] === String(h.index)"
-                              dir="auto"
-                              x-text="h.displayLabel"
-                            ></option>
+                        <div class="mapper-slot-list">
+                          <template x-for="(slot, slotIndex) in mapping[col.key]" :key="slotIndex">
+                            <div class="mapper-slot-row">
+                              <select
+                                class="mapper-select"
+                                x-model="mapping[col.key][slotIndex]"
+                                :disabled="col.defaultEmpty"
+                                :aria-label="col.label"
+                              >
+                                <option value="">-- השאר ריק / לא ממופה --</option>
+                                <template
+                                  x-for="h in availableHeadersFor(col.key, slotIndex)"
+                                  :key="h.index"
+                                >
+                                  <option
+                                    :value="String(h.index)"
+                                    :selected="mapping[col.key][slotIndex] === String(h.index)"
+                                    dir="auto"
+                                    x-text="h.displayLabel"
+                                  ></option>
+                                </template>
+                              </select>
+                              <button
+                                type="button"
+                                class="mapper-slot-remove"
+                                title="הסר עמודת מקור"
+                                aria-label="הסר עמודת מקור"
+                                :disabled="col.defaultEmpty || mapping[col.key].length <= 1"
+                                @click="removeMappingSlot(col.key, slotIndex)"
+                              >
+                                &times;
+                              </button>
+                            </div>
                           </template>
-                        </select>
+                          <button
+                            type="button"
+                            class="mapper-slot-add"
+                            :disabled="col.defaultEmpty"
+                            @click="addMappingSlot(col.key)"
+                          >
+                            + מזג עמודת מקור נוספת
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   </template>

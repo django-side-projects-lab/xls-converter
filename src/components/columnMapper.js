@@ -5,18 +5,19 @@ import { getSettings } from '../services/settings.js';
 
 /**
  * Create a fresh empty mapping object keyed by target column key.
+ * Each key holds an array of selected source-column index strings (one empty, optional slot by default).
  * @param {Array<{ key: string }>} targetColumns
- * @returns {Record<string, string>}
+ * @returns {Record<string, string[]>}
  */
 function createEmptyMapping(targetColumns) {
-  return Object.fromEntries(targetColumns.map((col) => [col.key, '']));
+  return Object.fromEntries(targetColumns.map((col) => [col.key, ['']]));
 }
 
 /**
- * Convert string-indexed UI mapping into numeric indices (or null) for excelWriter.
- * @param {Record<string, string>} mapping
+ * Convert array-of-strings UI mapping into arrays of numeric indices (or null) for excelWriter.
+ * @param {Record<string, string[]>} mapping
  * @param {Array<{ key: string, defaultEmpty?: boolean }>} targetColumns
- * @returns {Record<string, number | null>}
+ * @returns {Record<string, number[] | null>}
  */
 function toNumericMapping(mapping, targetColumns) {
   const result = {};
@@ -25,8 +26,11 @@ function toNumericMapping(mapping, targetColumns) {
       result[col.key] = null;
       continue;
     }
-    const val = mapping[col.key];
-    result[col.key] = val === '' || val === null || val === undefined ? null : Number(val);
+    const slots = Array.isArray(mapping[col.key]) ? mapping[col.key] : [];
+    const indices = slots
+      .filter((val) => val !== '' && val !== null && val !== undefined)
+      .map(Number);
+    result[col.key] = indices.length === 0 ? null : indices;
   }
   return result;
 }
@@ -71,9 +75,29 @@ export function registerColumnMapper(Alpine) {
       this.targetColumns = settings.targetColumns;
       for (const col of this.targetColumns) {
         if (col.defaultEmpty) {
-          this.mapping[col.key] = '';
+          this.mapping[col.key] = [''];
+        } else if (!Array.isArray(this.mapping[col.key]) || this.mapping[col.key].length === 0) {
+          this.mapping[col.key] = [''];
         }
       }
+    },
+
+    /**
+     * Append a new empty source-column slot to a target column's mapping.
+     * @param {string} key
+     */
+    addMappingSlot(key) {
+      this.mapping[key] = [...this.mapping[key], ''];
+    },
+
+    /**
+     * Remove a source-column slot from a target column's mapping, keeping at least one slot.
+     * @param {string} key
+     * @param {number} slotIndex
+     */
+    removeMappingSlot(key, slotIndex) {
+      if (this.mapping[key].length <= 1) return;
+      this.mapping[key] = this.mapping[key].filter((_, i) => i !== slotIndex);
     },
 
     refreshPresets() {
@@ -99,15 +123,22 @@ export function registerColumnMapper(Alpine) {
 
       for (const col of this.targetColumns) {
         if (col.defaultEmpty) continue;
-        const targetLabel = preset.mappingByHeaderName?.[col.key];
-        if (!targetLabel) continue;
+        const rawLabels = preset.mappingByHeaderName?.[col.key];
+        if (!rawLabels) continue;
+        const labels = Array.isArray(rawLabels) ? rawLabels : [rawLabels];
 
-        const match = headers.find(
-          (h) => h.label === targetLabel && !usedIndices.has(h.index)
-        );
-        if (match) {
-          nextMapping[col.key] = String(match.index);
-          usedIndices.add(match.index);
+        const indices = [];
+        for (const targetLabel of labels) {
+          const match = headers.find(
+            (h) => h.label === targetLabel && !usedIndices.has(h.index)
+          );
+          if (match) {
+            indices.push(String(match.index));
+            usedIndices.add(match.index);
+          }
+        }
+        if (indices.length > 0) {
+          nextMapping[col.key] = indices;
         }
       }
 
@@ -144,12 +175,13 @@ export function registerColumnMapper(Alpine) {
 
       for (const col of this.targetColumns) {
         if (col.defaultEmpty) continue;
-        const idx = this.mapping[col.key];
-        if (idx !== '' && idx !== null && idx !== undefined) {
-          const header = headerByIndex.get(String(idx));
-          if (header) {
-            mappingByHeaderName[col.key] = header.label;
-          }
+        const slots = Array.isArray(this.mapping[col.key]) ? this.mapping[col.key] : [];
+        const labels = slots
+          .filter((idx) => idx !== '' && idx !== null && idx !== undefined)
+          .map((idx) => headerByIndex.get(String(idx))?.label)
+          .filter((label) => Boolean(label));
+        if (labels.length > 0) {
+          mappingByHeaderName[col.key] = labels;
         }
       }
 
@@ -178,21 +210,26 @@ export function registerColumnMapper(Alpine) {
     },
 
     /**
-     * Return source headers excluding indices already selected in other target columns.
+     * Return source headers excluding indices already selected in other target-column slots
+     * (and other slots of the same target column, so a header can't be picked twice).
      * @param {string} targetKey
+     * @param {number} [slotIndex]
      * @returns {Array<{ index: number, colLetter: string, rawName: *, label: string, displayLabel: string }>}
      */
-    availableHeadersFor(targetKey) {
+    availableHeadersFor(targetKey, slotIndex) {
       const headers = this.$store.conversion.parsedData?.headers;
       if (!Array.isArray(headers)) {
         return [];
       }
 
       const selectedElsewhere = new Set();
-      for (const [key, value] of Object.entries(this.mapping)) {
-        if (key !== targetKey && value !== '') {
+      for (const [key, slots] of Object.entries(this.mapping)) {
+        if (!Array.isArray(slots)) continue;
+        slots.forEach((value, i) => {
+          if (value === '') return;
+          if (key === targetKey && i === slotIndex) return;
           selectedElsewhere.add(String(value));
-        }
+        });
       }
       if (targetKey !== 'ownershipFilter' && this.ownershipColIndex !== '') {
         selectedElsewhere.add(String(this.ownershipColIndex));
