@@ -27,7 +27,7 @@ export function buildMappedRows(sourceRows, targetColumns, mapping) {
 }
 
 /**
- * Build the `סיכום` summary worksheet for a single output part.
+ * Build the `Sheet 3 – Summary` summary worksheet for a single output part.
  *
  * @param {{
  *   originalCount: number,
@@ -93,11 +93,11 @@ export function createExcludedRecordsWorksheet(
 /**
  * Generate an Excel 97-2003 (`.xls`) Blob from target column definitions and mapped rows.
  * Optionally appends `Sheet 2 – Excluded Records` (when `sourceHeaders` is provided)
- * and a `סיכום` summary worksheet (when `partStats` is provided).
+ * and a `Sheet 3 – Summary` summary worksheet (when `partStats` is provided).
  *
  * @param {Array<{ key: string, label: string }>} targetColumns
  * @param {Array<Array<*>>} mappedRows
- * @param {string} [sheetName='גיליון1']
+ * @param {string} [sheetName='Sheet 1 – Conversion Output']
  * @param {{
  *   originalCount: number,
  *   validRows: Array<Array<*>>,
@@ -112,7 +112,7 @@ export function createExcludedRecordsWorksheet(
 export function generateXlsBlob(
   targetColumns,
   mappedRows,
-  sheetName = 'גיליון1',
+  sheetName = 'Sheet 1 – Conversion Output',
   partStats = null,
   sourceHeaders = null,
   highlightedColIndices = []
@@ -153,7 +153,7 @@ export function generateXlsBlob(
 
   if (partStats) {
     const summaryWs = createSummaryWorksheet(partStats);
-    XLSX.utils.book_append_sheet(wb, summaryWs, 'סיכום');
+    XLSX.utils.book_append_sheet(wb, summaryWs, 'Sheet 3 – Summary');
   }
 
   const out = XLSX.write(wb, { bookType: 'xls', type: 'array', cellStyles: true });
@@ -176,7 +176,7 @@ export function getOutputFileName(originalName, partIndex = 0) {
 }
 
 /**
- * Generate one `.xls` file (data sheet + `Sheet 2 – Excluded Records` + `סיכום` summary sheet) per split part.
+ * Generate one `.xls` file (`Sheet 1 – Conversion Output` + `Sheet 2 – Excluded Records` + `Sheet 3 – Summary`) per split part.
  *
  * @param {Array<{
  *   originalCount: number,
@@ -203,7 +203,7 @@ export function generateXlsFiles(
     blob: generateXlsBlob(
       targetColumns,
       part.validRows,
-      'גיליון1',
+      'Sheet 1 – Conversion Output',
       part,
       sourceHeaders,
       highlightedColIndices
