@@ -383,18 +383,73 @@
                     </td>
                     <td class="preset-date-cell" x-text="formatDate(preset.createdAt)"></td>
                     <td>
-                      <button
-                        type="button"
-                        class="btn btn-danger btn-sm"
-                        @click="removePreset(preset.id)"
-                      >
-                        מחק
-                      </button>
+                      <div class="preset-actions">
+                        <button
+                          type="button"
+                          class="btn btn-secondary btn-sm"
+                          @click="openPresetDetails(preset)"
+                        >
+                          צפה בפרטים
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn-danger btn-sm"
+                          @click="removePreset(preset.id)"
+                        >
+                          מחק
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 </template>
               </tbody>
             </table>
+          </div>
+
+          <div
+            class="preset-modal-backdrop"
+            x-show="selectedPreset"
+            x-cloak
+            @click.self="closePresetDetails()"
+            @keydown.escape.window="closePresetDetails()"
+          >
+            <div class="preset-modal" role="dialog" aria-modal="true" :aria-label="selectedPreset?.name || 'פרטי תבנית'">
+              <div class="preset-modal-header">
+                <h2 class="preset-modal-title" x-text="selectedPreset?.name"></h2>
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  @click="closePresetDetails()"
+                >
+                  סגור
+                </button>
+              </div>
+              <div class="preset-modal-body">
+                <div class="mapper-table-wrapper">
+                  <table class="mapper-table preset-details-table">
+                    <thead>
+                      <tr>
+                        <th>עמודת מקור</th>
+                        <th>עמודת יעד</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <template x-for="(row, index) in getPresetMappingRows(selectedPreset)" :key="index">
+                        <tr :class="{ 'preset-row-unmapped': !row.isMapped }">
+                          <td>
+                            <span
+                              :class="row.isMapped ? 'preset-source-mapped' : 'preset-unmapped-badge'"
+                              x-text="row.sourceColumn"
+                            ></span>
+                          </td>
+                          <td class="preset-target-cell" x-text="row.targetColumn"></td>
+                        </tr>
+                      </template>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 

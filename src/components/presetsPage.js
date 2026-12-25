@@ -1,4 +1,5 @@
 import { deletePreset, getPresets } from '../services/presets.js';
+import { getSettings } from '../services/settings.js';
 
 /**
  * Register the Alpine.js 'presetsPage' component for '#/presets'.
@@ -7,6 +8,7 @@ import { deletePreset, getPresets } from '../services/presets.js';
 export function registerPresetsPage(Alpine) {
   Alpine.data('presetsPage', () => ({
     presets: getPresets(),
+    selectedPreset: null,
 
     init() {
       this.refresh();
@@ -17,6 +19,57 @@ export function registerPresetsPage(Alpine) {
 
     refresh() {
       this.presets = getPresets();
+      if (this.selectedPreset) {
+        const updated = this.presets.find((p) => p.id === this.selectedPreset.id);
+        this.selectedPreset = updated || null;
+      }
+    },
+
+    openPresetDetails(preset) {
+      this.selectedPreset = preset || null;
+    },
+
+    closePresetDetails() {
+      this.selectedPreset = null;
+    },
+
+    /**
+     * Build a read-only list of { sourceColumn, targetColumn, isMapped } rows
+     * for every target column and the optional ownership filter in a preset.
+     * @param {{ mappingByHeaderName?: Record<string, string | string[]>, ownershipHeaderName?: string | null } | null} preset
+     * @returns {Array<{ sourceColumn: string, targetColumn: string, isMapped: boolean }>}
+     */
+    getPresetMappingRows(preset) {
+      if (!preset) return [];
+
+      const targetColumns = getSettings().targetColumns;
+      const mapping = preset.mappingByHeaderName || {};
+
+      const rows = targetColumns.map((col) => {
+        const raw = mapping[col.key];
+        const labels = (Array.isArray(raw) ? raw : [raw]).filter(
+          (label) => typeof label === 'string' && label.trim() !== ''
+        );
+        const isMapped = labels.length > 0;
+        return {
+          sourceColumn: isMapped ? labels.join(' - ') : 'לא ממופה',
+          targetColumn: `${col.col} – ${col.label}`,
+          isMapped,
+        };
+      });
+
+      const ownershipHeader =
+        typeof preset.ownershipHeaderName === 'string' && preset.ownershipHeaderName.trim() !== ''
+          ? preset.ownershipHeaderName.trim()
+          : null;
+
+      rows.push({
+        sourceColumn: ownershipHeader || 'לא ממופה',
+        targetColumn: 'אחוזי בעלות (לסינון)',
+        isMapped: Boolean(ownershipHeader),
+      });
+
+      return rows;
     },
 
     /**
