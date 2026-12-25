@@ -9,12 +9,26 @@ import * as XLSX from 'xlsx';
  *   sheetName: string,
  *   headers: Array<{ index: number, colLetter: string, rawName: *, label: string, displayLabel: string }>,
  *   rows: Array<Array<*>>,
+ *   cellIsTime: Array<Array<boolean>>,
  *   totalRows: number
  * }>}
  */
+function isTimeOrDateTimeCell(cell) {
+  if (!cell) {
+    return false;
+  }
+  if (cell.t === 'd') {
+    return true;
+  }
+  if (cell.t === 'n' && typeof cell.z === 'string' && cell.z.trim() !== '') {
+    return XLSX.SSF.is_date(cell.z);
+  }
+  return false;
+}
+
 export async function parseSpreadsheetFile(file) {
   const buffer = await file.arrayBuffer();
-  const workbook = XLSX.read(buffer, { type: 'array' });
+  const workbook = XLSX.read(buffer, { type: 'array', cellNF: true });
 
   const sheetName = workbook.SheetNames[0];
   const sheet = sheetName ? workbook.Sheets[sheetName] : null;
@@ -51,16 +65,31 @@ export async function parseSpreadsheetFile(file) {
     };
   });
 
+  const range = sheet['!ref'] ? XLSX.utils.decode_range(sheet['!ref']) : null;
   const rows = matrix.slice(1);
   while (rows.length > 0 && rows[rows.length - 1].every((cell) => cell === '')) {
     rows.pop();
   }
+
+  const cellIsTime = rows.map((row, rowIndex) =>
+    row.map((_, colIndex) => {
+      if (!range) {
+        return false;
+      }
+      const address = XLSX.utils.encode_cell({
+        r: range.s.r + 1 + rowIndex,
+        c: range.s.c + colIndex,
+      });
+      return isTimeOrDateTimeCell(sheet[address]);
+    })
+  );
 
   return {
     fileName: file.name,
     sheetName,
     headers,
     rows,
+    cellIsTime,
     totalRows: rows.length,
   };
 }

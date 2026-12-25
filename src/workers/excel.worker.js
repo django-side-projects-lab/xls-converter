@@ -24,12 +24,12 @@ self.onmessage = async (event) => {
     }
 
     if (data.type === 'convert') {
-      const { rows, targetColumns, mapping, options, maxDataRows, baseFileName } = data;
+      const { rows, cellIsTime, targetColumns, mapping, options, maxDataRows, baseFileName } = data;
       const { parts, stats } = transformAndSplitParts(
         rows,
         targetColumns,
         mapping,
-        options,
+        { ...options, cellIsTime: cellIsTime ?? options?.cellIsTime ?? null },
         maxDataRows
       );
       const generated = generateXlsFiles(parts, targetColumns, baseFileName);

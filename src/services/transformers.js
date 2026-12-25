@@ -72,6 +72,85 @@ export function formatDurationHhmmss(rawValue) {
 }
 
 /**
+ * Format a Time or Date-Time cell value into a 6-digit `MMMMSS` string
+ * (total minutes in 4 digits + remaining seconds in 2 digits).
+ * Supports Excel serial numbers, `Date` objects, and colon-separated time strings.
+ * Returns `''` for empty or unparseable values.
+ *
+ * @param {*} rawValue
+ * @returns {string}
+ */
+export function formatDurationMmmmss(rawValue) {
+  if (rawValue === null || rawValue === undefined || rawValue === '') {
+    return '';
+  }
+
+  const formatTotalSeconds = (totalSeconds) => {
+    if (!Number.isFinite(totalSeconds) || totalSeconds < 0) {
+      return '';
+    }
+    const rounded = Math.round(totalSeconds);
+    const totalMinutes = Math.floor(rounded / 60);
+    const seconds = rounded % 60;
+    return `${String(totalMinutes).padStart(4, '0')}${String(seconds).padStart(2, '0')}`;
+  };
+
+  if (typeof rawValue === 'number') {
+    if (!Number.isFinite(rawValue) || rawValue < 0) {
+      return '';
+    }
+    const dayFraction = rawValue >= 1 ? rawValue % 1 : rawValue;
+    return formatTotalSeconds(dayFraction * 86400);
+  }
+
+  if (rawValue instanceof Date) {
+    if (Number.isNaN(rawValue.getTime())) {
+      return '';
+    }
+    const totalSeconds =
+      rawValue.getHours() * 3600 +
+      rawValue.getMinutes() * 60 +
+      rawValue.getSeconds() +
+      rawValue.getMilliseconds() / 1000;
+    return formatTotalSeconds(totalSeconds);
+  }
+
+  const str = String(rawValue).trim();
+  if (!str) {
+    return '';
+  }
+
+  if (str.includes(':')) {
+    const parts = str.split(':').map((part) => part.trim());
+    if (parts.length !== 2 && parts.length !== 3) {
+      return '';
+    }
+    if (parts.some((part) => !/^\d+$/.test(part))) {
+      return '';
+    }
+
+    if (parts.length === 2) {
+      const mm = Number(parts[0]);
+      const ss = Number(parts[1]);
+      if (mm < 0 || ss < 0 || ss >= 60) {
+        return '';
+      }
+      return formatTotalSeconds(mm * 60 + ss);
+    }
+
+    const hh = Number(parts[0]);
+    const mm = Number(parts[1]);
+    const ss = Number(parts[2]);
+    if (hh < 0 || mm < 0 || mm >= 60 || ss < 0 || ss >= 60) {
+      return '';
+    }
+    return formatTotalSeconds(hh * 3600 + mm * 60 + ss);
+  }
+
+  return '';
+}
+
+/**
  * Parse a 4-digit recording year (`1000`–`9999`) from a raw cell value.
  * Returns `null` if empty or not a valid 4-digit year.
  *
@@ -153,8 +232,14 @@ export const MAX_DATA_ROWS = 65535;
  * @param {{ ownershipColIndex?: number | null, minYear?: number, minOwnership?: number }} options
  * @returns {{ skipReason: 'before1965' | 'lowOwnership' } | { outputRow: Array<string> }}
  */
-function processSourceRow(row, targetColumns, mapping, options) {
-  const { ownershipColIndex = null, minYear = 1965, minOwnership = 100, customTexts = {} } = options;
+function processSourceRow(row, targetColumns, mapping, options, rowIndex = -1) {
+  const {
+    ownershipColIndex = null,
+    minYear = 1965,
+    minOwnership = 100,
+    customTexts = {},
+    cellIsTime = null,
+  } = options;
   const yearMapped = mapping?.recordingYear;
   const yearColIndex = Array.isArray(yearMapped) ? yearMapped[0] : yearMapped;
 
@@ -202,7 +287,12 @@ function processSourceRow(row, targetColumns, mapping, options) {
         }
         const rawValue = row[sourceIndex];
         if (targetCol.key === 'duration') {
-          return formatDurationHhmmss(rawValue);
+          const isTimeCell = Boolean(
+            rowIndex >= 0 && cellIsTime?.[rowIndex]?.[sourceIndex]
+          );
+          return isTimeCell
+            ? formatDurationMmmmss(rawValue)
+            : formatDurationHhmmss(rawValue);
         }
         if (rawValue === undefined || rawValue === null) {
           return '';
@@ -262,8 +352,9 @@ export function transformAndFilterRows(sourceRows, targetColumns, mapping, optio
   let lowOwnership = 0;
   const validRows = [];
 
-  for (const row of sourceRows) {
-    const result = processSourceRow(row, targetColumns, mapping, options);
+  for (let rowIndex = 0; rowIndex < sourceRows.length; rowIndex += 1) {
+    const row = sourceRows[rowIndex];
+    const result = processSourceRow(row, targetColumns, mapping, options, rowIndex);
     if (result.skipReason === 'before1965') {
       before1965 += 1;
       continue;
@@ -329,9 +420,10 @@ export function transformAndSplitParts(
   let totalBefore1965 = 0;
   let totalLowOwnership = 0;
 
-  for (const row of sourceRows) {
+  for (let rowIndex = 0; rowIndex < sourceRows.length; rowIndex += 1) {
+    const row = sourceRows[rowIndex];
     currentPart.originalCount += 1;
-    const result = processSourceRow(row, targetColumns, mapping, options);
+    const result = processSourceRow(row, targetColumns, mapping, options, rowIndex);
 
     if (result.skipReason === 'before1965') {
       currentPart.skippedCount += 1;
