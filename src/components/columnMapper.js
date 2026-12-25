@@ -348,6 +348,9 @@ export function registerColumnMapper(Alpine) {
         const response = await runExcelWorker({
           type: 'convert',
           rows: rawParsedData.rows,
+          rawHeaders: Array.isArray(rawParsedData.headers)
+            ? rawParsedData.headers.map((h) => h.rawName)
+            : [],
           cellIsTime: rawParsedData.cellIsTime ?? null,
           targetColumns: settings.targetColumns,
           mapping: numericMapping,

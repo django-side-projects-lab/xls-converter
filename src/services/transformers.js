@@ -313,6 +313,7 @@ function processSourceRow(row, targetColumns, mapping, options, rowIndex = -1) {
  * @returns {{
  *   originalCount: number,
  *   validRows: Array<Array<string>>,
+ *   excludedRows: Array<Array<*>>,
  *   skippedCount: number,
  *   skipReasons: { before1965: number, lowOwnership: number }
  * }}
@@ -321,6 +322,7 @@ function createPartAccumulator() {
   return {
     originalCount: 0,
     validRows: [],
+    excludedRows: [],
     skippedCount: 0,
     skipReasons: {
       before1965: 0,
@@ -394,6 +396,7 @@ export function transformAndFilterRows(sourceRows, targetColumns, mapping, optio
  *   parts: Array<{
  *     originalCount: number,
  *     validRows: Array<Array<string>>,
+ *     excludedRows: Array<Array<*>>,
  *     skippedCount: number,
  *     skipReasons: { before1965: number, lowOwnership: number }
  *   }>,
@@ -425,17 +428,19 @@ export function transformAndSplitParts(
     currentPart.originalCount += 1;
     const result = processSourceRow(row, targetColumns, mapping, options, rowIndex);
 
-    if (result.skipReason === 'before1965') {
+    if (result.skipReason) {
       currentPart.skippedCount += 1;
-      currentPart.skipReasons.before1965 += 1;
-      totalBefore1965 += 1;
-      continue;
-    }
-
-    if (result.skipReason === 'lowOwnership') {
-      currentPart.skippedCount += 1;
-      currentPart.skipReasons.lowOwnership += 1;
-      totalLowOwnership += 1;
+      currentPart.excludedRows.push(row);
+      if (result.skipReason === 'before1965') {
+        currentPart.skipReasons.before1965 += 1;
+        totalBefore1965 += 1;
+      } else if (result.skipReason === 'lowOwnership') {
+        currentPart.skipReasons.lowOwnership += 1;
+        totalLowOwnership += 1;
+      } else {
+        currentPart.skipReasons[result.skipReason] =
+          (currentPart.skipReasons[result.skipReason] || 0) + 1;
+      }
       continue;
     }
 

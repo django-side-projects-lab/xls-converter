@@ -51,8 +51,49 @@ function createSummaryWorksheet(part) {
 }
 
 /**
+ * Build the `Sheet 2 – Excluded Records` worksheet preserving original source headers and rows,
+ * with yellow fill highlighting on header cells used in the conversion specification.
+ *
+ * @param {Array<*>} sourceHeaders
+ * @param {Array<Array<*>>} excludedRows
+ * @param {Array<number> | Set<number>} [highlightedColIndices=[]]
+ * @returns {import('xlsx').WorkSheet}
+ */
+export function createExcludedRecordsWorksheet(
+  sourceHeaders = [],
+  excludedRows = [],
+  highlightedColIndices = []
+) {
+  const aoa = [sourceHeaders, ...excludedRows];
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  const highlighted =
+    highlightedColIndices instanceof Set
+      ? highlightedColIndices
+      : new Set(highlightedColIndices);
+
+  for (const colIndex of highlighted) {
+    if (!Number.isInteger(colIndex) || colIndex < 0 || colIndex >= sourceHeaders.length) {
+      continue;
+    }
+    const address = XLSX.utils.encode_cell({ r: 0, c: colIndex });
+    if (!ws[address]) {
+      ws[address] = { t: 's', v: '' };
+    }
+    ws[address].s = {
+      fill: {
+        patternType: 'solid',
+        fgColor: { rgb: 'FFFF00' },
+      },
+    };
+  }
+
+  return ws;
+}
+
+/**
  * Generate an Excel 97-2003 (`.xls`) Blob from target column definitions and mapped rows.
- * Optionally appends a second `סיכום` worksheet when `partStats` is provided.
+ * Optionally appends `Sheet 2 – Excluded Records` (when `sourceHeaders` is provided)
+ * and a `סיכום` summary worksheet (when `partStats` is provided).
  *
  * @param {Array<{ key: string, label: string }>} targetColumns
  * @param {Array<Array<*>>} mappedRows
@@ -60,12 +101,22 @@ function createSummaryWorksheet(part) {
  * @param {{
  *   originalCount: number,
  *   validRows: Array<Array<*>>,
+ *   excludedRows?: Array<Array<*>>,
  *   skippedCount: number,
  *   skipReasons?: { before1965?: number, lowOwnership?: number }
  * } | null} [partStats=null]
+ * @param {Array<*> | null} [sourceHeaders=null]
+ * @param {Array<number> | Set<number>} [highlightedColIndices=[]]
  * @returns {Blob}
  */
-export function generateXlsBlob(targetColumns, mappedRows, sheetName = 'גיליון1', partStats = null) {
+export function generateXlsBlob(
+  targetColumns,
+  mappedRows,
+  sheetName = 'גיליון1',
+  partStats = null,
+  sourceHeaders = null,
+  highlightedColIndices = []
+) {
   const aoa = [targetColumns.map((col) => col.label), ...mappedRows];
   const ws = XLSX.utils.aoa_to_sheet(aoa);
 
@@ -91,12 +142,21 @@ export function generateXlsBlob(targetColumns, mappedRows, sheetName = 'גילי
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, sheetName);
 
+  if (Array.isArray(sourceHeaders)) {
+    const excludedWs = createExcludedRecordsWorksheet(
+      sourceHeaders,
+      partStats?.excludedRows ?? [],
+      highlightedColIndices
+    );
+    XLSX.utils.book_append_sheet(wb, excludedWs, 'Sheet 2 – Excluded Records');
+  }
+
   if (partStats) {
     const summaryWs = createSummaryWorksheet(partStats);
     XLSX.utils.book_append_sheet(wb, summaryWs, 'סיכום');
   }
 
-  const out = XLSX.write(wb, { bookType: 'xls', type: 'array' });
+  const out = XLSX.write(wb, { bookType: 'xls', type: 'array', cellStyles: true });
   return new Blob([out], { type: 'application/vnd.ms-excel' });
 }
 
@@ -116,22 +176,38 @@ export function getOutputFileName(originalName, partIndex = 0) {
 }
 
 /**
- * Generate one `.xls` file (data sheet + `סיכום` summary sheet) per split part.
+ * Generate one `.xls` file (data sheet + `Sheet 2 – Excluded Records` + `סיכום` summary sheet) per split part.
  *
  * @param {Array<{
  *   originalCount: number,
  *   validRows: Array<Array<string>>,
+ *   excludedRows?: Array<Array<*>>,
  *   skippedCount: number,
  *   skipReasons: { before1965: number, lowOwnership: number }
  * }>} parts
  * @param {Array<{ key: string, label: string }>} targetColumns
  * @param {string} baseFileName
+ * @param {Array<*> | null} [sourceHeaders=null]
+ * @param {Array<number> | Set<number>} [highlightedColIndices=[]]
  * @returns {Array<{ fileName: string, blob: Blob, rowCount: number }>}
  */
-export function generateXlsFiles(parts, targetColumns, baseFileName) {
+export function generateXlsFiles(
+  parts,
+  targetColumns,
+  baseFileName,
+  sourceHeaders = null,
+  highlightedColIndices = []
+) {
   return parts.map((part, index) => ({
     fileName: getOutputFileName(baseFileName, index),
-    blob: generateXlsBlob(targetColumns, part.validRows, 'גיליון1', part),
+    blob: generateXlsBlob(
+      targetColumns,
+      part.validRows,
+      'גיליון1',
+      part,
+      sourceHeaders,
+      highlightedColIndices
+    ),
     rowCount: part.validRows.length,
   }));
 }
