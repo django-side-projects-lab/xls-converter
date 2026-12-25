@@ -120,6 +120,8 @@ export function generateXlsBlob(
   const aoa = [targetColumns.map((col) => col.label), ...mappedRows];
   const ws = XLSX.utils.aoa_to_sheet(aoa);
 
+  const validRowFormats = partStats?.validRowFormats ?? null;
+
   if (ws['!ref']) {
     const range = XLSX.utils.decode_range(ws['!ref']);
     for (let r = range.s.r; r <= range.e.r; r += 1) {
@@ -127,6 +129,12 @@ export function generateXlsBlob(
         const address = XLSX.utils.encode_cell({ r, c });
         const cell = ws[address];
         if (!cell) continue;
+
+        const originalFormat = r > 0 ? validRowFormats?.[r - 1]?.[c] : null;
+        if (originalFormat && cell.t === 'n') {
+          cell.z = originalFormat;
+          continue;
+        }
 
         if (r === 0 || cell.t === 's' || typeof cell.v === 'string') {
           cell.t = 's';

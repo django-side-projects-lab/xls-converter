@@ -56,6 +56,7 @@ self.onmessage = async (event) => {
         rows,
         rawHeaders,
         cellIsTime,
+        cellFormats,
         targetColumns,
         mapping,
         options,
@@ -66,7 +67,11 @@ self.onmessage = async (event) => {
         rows,
         targetColumns,
         mapping,
-        { ...options, cellIsTime: cellIsTime ?? options?.cellIsTime ?? null },
+        {
+          ...options,
+          cellIsTime: cellIsTime ?? options?.cellIsTime ?? null,
+          cellFormats: cellFormats ?? options?.cellFormats ?? null,
+        },
         maxDataRows
       );
       const highlightedColIndices = collectHighlightedColIndices(

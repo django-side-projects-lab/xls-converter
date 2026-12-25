@@ -84,12 +84,27 @@ export async function parseSpreadsheetFile(file) {
     })
   );
 
+  const cellFormats = rows.map((row, rowIndex) =>
+    row.map((_, colIndex) => {
+      if (!range) {
+        return null;
+      }
+      const address = XLSX.utils.encode_cell({
+        r: range.s.r + 1 + rowIndex,
+        c: range.s.c + colIndex,
+      });
+      const cell = sheet[address];
+      return cell && typeof cell.z === 'string' && cell.z.trim() !== '' ? cell.z : null;
+    })
+  );
+
   return {
     fileName: file.name,
     sheetName,
     headers,
     rows,
     cellIsTime,
+    cellFormats,
     totalRows: rows.length,
   };
 }

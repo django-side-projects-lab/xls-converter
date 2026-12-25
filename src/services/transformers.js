@@ -125,8 +125,12 @@ export function formatDurationMmmmss(rawValue) {
     if (parts.length !== 2 && parts.length !== 3) {
       return '';
     }
-    if (parts.some((part) => !/^\d+$/.test(part))) {
-      return '';
+    const lastIdx = parts.length - 1;
+    for (let i = 0; i < parts.length; i += 1) {
+      const pattern = i === lastIdx ? /^\d+(\.\d+)?$/ : /^\d+$/;
+      if (!pattern.test(parts[i])) {
+        return '';
+      }
     }
 
     if (parts.length === 2) {
@@ -148,6 +152,24 @@ export function formatDurationMmmmss(rawValue) {
   }
 
   return '';
+}
+
+/**
+ * Attempt to format a duration value into 6-digit `MMMMSS` text.
+ * Keeps original value and flags `isInvalid: true` if non-empty and unparseable.
+ *
+ * @param {*} rawValue
+ * @returns {{ value: *, isInvalid: boolean }}
+ */
+export function tryFormatDurationMmmmss(rawValue) {
+  if (!isNonEmptyCell(rawValue)) {
+    return { value: '', isInvalid: false };
+  }
+  const formatted = formatDurationMmmmss(rawValue);
+  if (formatted !== '') {
+    return { value: formatted, isInvalid: false };
+  }
+  return { value: rawValue, isInvalid: true };
 }
 
 /**
@@ -238,7 +260,9 @@ function processSourceRow(row, targetColumns, mapping, options, rowIndex = -1) {
     minYear = 1965,
     minOwnership = 100,
     customTexts = {},
-    cellIsTime = null,
+    cellFormats = null,
+    convertDurationTo6Digit = false,
+    versionRemovePhrases = [],
   } = options;
   const yearMapped = mapping?.recordingYear;
   const yearColIndex = Array.isArray(yearMapped) ? yearMapped[0] : yearMapped;
@@ -263,7 +287,18 @@ function processSourceRow(row, targetColumns, mapping, options, rowIndex = -1) {
     }
   }
 
-  const outputRow = targetColumns.map((targetCol) => {
+  const normalizedRemovePhrases = new Set(
+    (Array.isArray(versionRemovePhrases) ? versionRemovePhrases : [])
+      .map((phrase) => String(phrase).trim().toLowerCase())
+      .filter((phrase) => phrase !== '')
+  );
+
+  const rowFormats = [];
+  let invalidDuration = null;
+
+  const outputRow = targetColumns.map((targetCol, targetIdx) => {
+    rowFormats[targetIdx] = null;
+
     if (Object.prototype.hasOwnProperty.call(customTexts, targetCol.key)) {
       const customVal = customTexts[targetCol.key];
       return customVal === null || customVal === undefined ? '' : String(customVal);
@@ -280,20 +315,69 @@ function processSourceRow(row, targetColumns, mapping, options, rowIndex = -1) {
 
     const sourceIndices = Array.isArray(mapped) ? mapped : [mapped];
 
+    if (targetCol.key === 'duration') {
+      const validIndices = sourceIndices.filter(
+        (idx) => idx !== null && idx !== undefined
+      );
+      if (validIndices.length === 0) {
+        return '';
+      }
+
+      if (!convertDurationTo6Digit) {
+        if (validIndices.length === 1) {
+          const sourceIndex = validIndices[0];
+          const rawValue = row[sourceIndex];
+          if (rowIndex >= 0 && cellFormats?.[rowIndex]?.[sourceIndex]) {
+            rowFormats[targetIdx] = cellFormats[rowIndex][sourceIndex];
+          }
+          if (rawValue === undefined || rawValue === null) {
+            return '';
+          }
+          return rawValue;
+        }
+        return validIndices
+          .map((sourceIndex) => {
+            const rawValue = row[sourceIndex];
+            return rawValue === undefined || rawValue === null ? '' : String(rawValue).trim();
+          })
+          .filter((part) => part !== '')
+          .join('-');
+      }
+
+      if (validIndices.length === 1) {
+        const rawValue = row[validIndices[0]];
+        const res = tryFormatDurationMmmmss(rawValue);
+        if (res.isInvalid) {
+          invalidDuration = {
+            rowNumber: rowIndex >= 0 ? rowIndex + 2 : null,
+            value: String(rawValue),
+          };
+        }
+        return res.value;
+      }
+
+      const parts = validIndices
+        .map((sourceIndex) => {
+          const rawValue = row[sourceIndex];
+          const res = tryFormatDurationMmmmss(rawValue);
+          if (res.isInvalid && !invalidDuration) {
+            invalidDuration = {
+              rowNumber: rowIndex >= 0 ? rowIndex + 2 : null,
+              value: String(rawValue),
+            };
+          }
+          return res.value === undefined || res.value === null ? '' : String(res.value).trim();
+        })
+        .filter((part) => part !== '');
+      return parts.join('-');
+    }
+
     const parts = sourceIndices
       .map((sourceIndex) => {
         if (sourceIndex === null || sourceIndex === undefined) {
           return '';
         }
         const rawValue = row[sourceIndex];
-        if (targetCol.key === 'duration') {
-          const isTimeCell = Boolean(
-            rowIndex >= 0 && cellIsTime?.[rowIndex]?.[sourceIndex]
-          );
-          return isTimeCell
-            ? formatDurationMmmmss(rawValue)
-            : formatDurationHhmmss(rawValue);
-        }
         if (rawValue === undefined || rawValue === null) {
           return '';
         }
@@ -301,10 +385,20 @@ function processSourceRow(row, targetColumns, mapping, options, rowIndex = -1) {
       })
       .filter((part) => part !== '');
 
-    return parts.join('-');
+    const value = parts.join('-');
+
+    if (
+      targetCol.key === 'version' &&
+      normalizedRemovePhrases.size > 0 &&
+      normalizedRemovePhrases.has(String(value).trim().toLowerCase())
+    ) {
+      return '';
+    }
+
+    return value;
   });
 
-  return { outputRow };
+  return { outputRow, rowFormats, invalidDuration };
 }
 
 /**
@@ -322,6 +416,7 @@ function createPartAccumulator() {
   return {
     originalCount: 0,
     validRows: [],
+    validRowFormats: [],
     excludedRows: [],
     skippedCount: 0,
     skipReasons: {
@@ -422,6 +517,7 @@ export function transformAndSplitParts(
   let totalCopied = 0;
   let totalBefore1965 = 0;
   let totalLowOwnership = 0;
+  const invalidDurations = [];
 
   for (let rowIndex = 0; rowIndex < sourceRows.length; rowIndex += 1) {
     const row = sourceRows[rowIndex];
@@ -445,6 +541,10 @@ export function transformAndSplitParts(
     }
 
     currentPart.validRows.push(result.outputRow);
+    currentPart.validRowFormats.push(result.rowFormats || []);
+    if (result.invalidDuration) {
+      invalidDurations.push(result.invalidDuration);
+    }
     totalCopied += 1;
 
     if (currentPart.validRows.length === limit) {
@@ -467,6 +567,7 @@ export function transformAndSplitParts(
         before1965: totalBefore1965,
         lowOwnership: totalLowOwnership,
       },
+      invalidDurations,
     },
   };
 }

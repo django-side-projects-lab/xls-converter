@@ -66,6 +66,8 @@ export function registerColumnMapper(Alpine) {
     ownershipColIndex: '',
     minOwnershipPercent: initialSettings.minOwnershipPercent ?? 100,
     minRecordingYear: initialSettings.minRecordingYear ?? 1965,
+    convertDurationTo6Digit: false,
+    versionRemovePhrasesText: '',
     isConverting: false,
     generatedFiles: [],
     convertError: null,
@@ -283,11 +285,27 @@ export function registerColumnMapper(Alpine) {
       this.ownershipColIndex = '';
       this.minOwnershipPercent = this.activeSettings.minOwnershipPercent ?? 100;
       this.minRecordingYear = this.activeSettings.minRecordingYear ?? 1965;
+      this.convertDurationTo6Digit = false;
+      this.versionRemovePhrasesText = '';
       this.selectedPresetId = '';
       this.presetFeedback = '';
       this.revokeDownloadUrls();
       this.convertError = null;
       this.conversionStats = null;
+    },
+
+    async toggleConvertDurationTo6Digit() {
+      this.convertDurationTo6Digit = !this.convertDurationTo6Digit;
+      if (this.generatedFiles.length > 0 && !this.isConverting) {
+        await this.approveAndConvert();
+      }
+    },
+
+    parseVersionRemovePhrases() {
+      return String(this.versionRemovePhrasesText || '')
+        .split(/[\n,]+/)
+        .map((phrase) => phrase.trim())
+        .filter((phrase) => phrase !== '');
     },
 
     async approveAndConvert() {
@@ -352,6 +370,7 @@ export function registerColumnMapper(Alpine) {
             ? rawParsedData.headers.map((h) => h.rawName)
             : [],
           cellIsTime: rawParsedData.cellIsTime ?? null,
+          cellFormats: rawParsedData.cellFormats ?? null,
           targetColumns: settings.targetColumns,
           mapping: numericMapping,
           options: {
@@ -359,6 +378,8 @@ export function registerColumnMapper(Alpine) {
             minYear,
             minOwnership,
             customTexts,
+            convertDurationTo6Digit: Boolean(this.convertDurationTo6Digit),
+            versionRemovePhrases: this.parseVersionRemovePhrases(),
           },
           maxDataRows,
           baseFileName: rawParsedData.fileName,

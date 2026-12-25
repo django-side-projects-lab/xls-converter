@@ -187,6 +187,39 @@
                             + מזג עמודת מקור נוספת
                           </button>
                         </div>
+                        <template x-if="col.key === 'version'">
+                          <div class="mapper-version-filter">
+                            <label class="mapper-version-field">
+                              <span class="mapper-threshold-label">הסר ביטויים מדויקים (פסיק או שורה חדשה):</span>
+                              <input
+                                type="text"
+                                class="mapper-custom-text-input"
+                                x-model="versionRemovePhrasesText"
+                                placeholder="למשל: remastered"
+                                aria-label="ביטויים להסרה מעמודת ורסיה"
+                                dir="auto"
+                              />
+                            </label>
+                          </div>
+                        </template>
+                        <template x-if="col.key === 'duration'">
+                          <div class="mapper-duration-controls">
+                            <button
+                              type="button"
+                              class="btn btn-sm"
+                              :class="convertDurationTo6Digit ? 'btn-success' : 'btn-secondary'"
+                              :aria-pressed="convertDurationTo6Digit ? 'true' : 'false'"
+                              :disabled="isConverting"
+                              @click="toggleConvertDurationTo6Digit()"
+                            >
+                              <span x-text="convertDurationTo6Digit ? '✓ Convert to 6 Digit' : 'Convert to 6 Digit'"></span>
+                            </button>
+                            <span
+                              class="mapper-duration-hint"
+                              x-text="convertDurationTo6Digit ? 'פעיל: יומר לפורמט 6 ספרות (MMMMSS) כטקסט' : 'כבוי: ערכי האורך יועתקו בפורמט המקורי'"
+                            ></span>
+                          </div>
+                        </template>
                         <template x-if="col.key === 'recordingYear'">
                           <div class="mapper-year-filter">
                             <label class="mapper-threshold-field">
@@ -331,6 +364,22 @@
                     <strong x-text="conversionStats?.skipReasons?.lowOwnership ?? 0"></strong>
                   </span>
                 </div>
+                <div
+                  class="conversion-summary-warning"
+                  x-show="(conversionStats?.invalidDurations?.length ?? 0) > 0"
+                  role="status"
+                >
+                  <span>
+                    נמצאו
+                    <strong x-text="conversionStats?.invalidDurations?.length ?? 0"></strong>
+                    ערכי אורך שיר לא תקינים (הערך המקורי נשמר):
+                  </span>
+                  <span
+                    class="invalid-duration-samples"
+                    dir="ltr"
+                    x-text="(conversionStats?.invalidDurations ?? []).slice(0, 5).map(d => d.rowNumber ? `Row ${d.rowNumber}: ${d.value}` : d.value).join(', ') + ((conversionStats?.invalidDurations?.length ?? 0) > 5 ? ' ...' : '')"
+                  ></span>
+                </div>
               </div>
 
               <div class="download-files-list">
@@ -357,7 +406,47 @@
         </section>
 
         <section x-show="$store.router.current === 'presets'" x-data="presetsPage" x-cloak>
-          <h1>תבניות מיפוי</h1>
+          <div class="mapper-header-bar">
+            <h1>תבניות מיפוי</h1>
+            <div class="presets-toolbar">
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                :disabled="presets.length === 0"
+                @click="exportTemplates()"
+              >
+                Export Templates
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm"
+                @click="triggerImport()"
+              >
+                Import Templates
+              </button>
+              <input
+                type="file"
+                x-ref="importFileInput"
+                accept=".json,application/json"
+                class="sr-only"
+                @change="handleImportFile($event)"
+              />
+            </div>
+          </div>
+
+          <div
+            class="alert-error"
+            x-show="importError"
+            role="alert"
+            x-text="importError"
+          ></div>
+
+          <div
+            class="alert-success"
+            x-show="importFeedback"
+            role="status"
+            x-text="importFeedback"
+          ></div>
 
           <p class="placeholder-text" x-show="presets.length === 0">
             אין תבניות שמורות עדיין. ניתן לשמור תבנית בעמוד ההמרה לאחר מיפוי עמודות.
@@ -447,6 +536,65 @@
                       </template>
                     </tbody>
                   </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div
+            class="preset-modal-backdrop"
+            x-show="pendingImportPresets"
+            x-cloak
+            @click.self="cancelImportConflicts()"
+            @keydown.escape.window="cancelImportConflicts()"
+          >
+            <div class="preset-modal" role="dialog" aria-modal="true" aria-label="התנגשות בשמות תבניות">
+              <div class="preset-modal-header">
+                <h2 class="preset-modal-title">נמצאו תבניות עם שמות קיימים</h2>
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  @click="cancelImportConflicts()"
+                >
+                  ביטול
+                </button>
+              </div>
+              <div class="preset-modal-body">
+                <p>התבניות הבאות כבר קיימות בדפדפן. כיצד ברצונך לטפל בהן?</p>
+                <ul class="conflict-names-list">
+                  <template x-for="name in conflictingNames" :key="name">
+                    <li x-text="name"></li>
+                  </template>
+                </ul>
+                <div class="conflict-actions">
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    @click="resolveImportConflicts('replace')"
+                  >
+                    החלף קיימות
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    @click="resolveImportConflicts('rename')"
+                  >
+                    שנה שם לחדשות
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    @click="resolveImportConflicts('skip')"
+                  >
+                    דלג על כפולות
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-danger btn-sm"
+                    @click="cancelImportConflicts()"
+                  >
+                    ביטול
+                  </button>
                 </div>
               </div>
             </div>
