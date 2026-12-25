@@ -194,21 +194,35 @@
                     <td class="mapper-col-letter">—</td>
                     <td class="mapper-col-label">אחוזי בעלות (לסינון בלבד, אופציונלי)</td>
                     <td>
-                      <select
-                        class="mapper-select"
-                        x-model="ownershipColIndex"
-                        aria-label="אחוזי בעלות (לסינון בלבד, אופציונלי)"
-                      >
-                        <option value="">-- ללא סינון --</option>
-                        <template x-for="h in availableHeadersFor('ownershipFilter')" :key="h.index">
-                          <option
-                            :value="String(h.index)"
-                            :selected="ownershipColIndex === String(h.index)"
-                            dir="auto"
-                            x-text="h.displayLabel"
-                          ></option>
-                        </template>
-                      </select>
+                      <div class="mapper-ownership-controls">
+                        <select
+                          class="mapper-select"
+                          x-model="ownershipColIndex"
+                          aria-label="אחוזי בעלות (לסינון בלבד, אופציונלי)"
+                        >
+                          <option value="">-- ללא סינון --</option>
+                          <template x-for="h in availableHeadersFor('ownershipFilter')" :key="h.index">
+                            <option
+                              :value="String(h.index)"
+                              :selected="ownershipColIndex === String(h.index)"
+                              dir="auto"
+                              x-text="h.displayLabel"
+                            ></option>
+                          </template>
+                        </select>
+                        <label class="mapper-threshold-field">
+                          <span class="mapper-threshold-label">מינימום % בעלות:</span>
+                          <input
+                            type="number"
+                            class="mapper-threshold-input"
+                            min="0"
+                            max="100"
+                            step="1"
+                            x-model.number="minOwnershipPercent"
+                            aria-label="מינימום אחוזי בעלות לסינון"
+                          />
+                        </label>
+                      </div>
                     </td>
                   </tr>
                 </tbody>
@@ -297,7 +311,7 @@
                     <strong x-text="conversionStats?.skipReasons?.before1965 ?? 0"></strong>
                   </span>
                   <span>
-                    <span x-text="`אחוזי בעלות מתחת ל-${activeSettings.minOwnershipPercent}%:`"></span>
+                    <span x-text="`אחוזי בעלות מתחת ל-${conversionStats?.minOwnership ?? minOwnershipPercent}%:`"></span>
                     <strong x-text="conversionStats?.skipReasons?.lowOwnership ?? 0"></strong>
                   </span>
                 </div>

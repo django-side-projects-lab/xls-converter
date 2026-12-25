@@ -340,6 +340,42 @@ p {
   border-color: #2563eb;
 }
 
+.mapper-ownership-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.mapper-threshold-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+  color: #374151;
+}
+
+.mapper-threshold-label {
+  white-space: nowrap;
+}
+
+.mapper-threshold-input {
+  width: 5.5rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  color: #1f2937;
+  background-color: #ffffff;
+}
+
+.mapper-threshold-input:focus {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+  border-color: #2563eb;
+}
+
 .mapper-slot-list {
   display: flex;
   flex-direction: column;
