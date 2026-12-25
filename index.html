@@ -187,6 +187,22 @@
                             + מזג עמודת מקור נוספת
                           </button>
                         </div>
+                        <template x-if="col.key === 'recordingYear'">
+                          <div class="mapper-year-filter">
+                            <label class="mapper-threshold-field">
+                              <span class="mapper-threshold-label">שנת הקלטה מינימלית:</span>
+                              <input
+                                type="number"
+                                class="mapper-threshold-input"
+                                min="1000"
+                                max="9999"
+                                step="1"
+                                x-model.number="minRecordingYear"
+                                aria-label="שנת הקלטה מינימלית לסינון"
+                              />
+                            </label>
+                          </div>
+                        </template>
                       </td>
                     </tr>
                   </template>
@@ -307,7 +323,7 @@
                   x-show="(conversionStats?.skippedCount ?? 0) > 0"
                 >
                   <span>
-                    <span x-text="`שנת הקלטה לפני ${activeSettings.minRecordingYear}:`"></span>
+                    <span x-text="`שנת הקלטה לפני ${conversionStats?.minYear ?? minRecordingYear}:`"></span>
                     <strong x-text="conversionStats?.skipReasons?.before1965 ?? 0"></strong>
                   </span>
                   <span>

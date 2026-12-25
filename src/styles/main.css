@@ -347,6 +347,10 @@ p {
   gap: 0.75rem;
 }
 
+.mapper-year-filter {
+  margin-top: 0.5rem;
+}
+
 .mapper-threshold-field {
   display: inline-flex;
   align-items: center;

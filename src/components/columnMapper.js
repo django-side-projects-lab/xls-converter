@@ -65,6 +65,7 @@ export function registerColumnMapper(Alpine) {
     customText: createEmptyCustomText(initialSettings.targetColumns),
     ownershipColIndex: '',
     minOwnershipPercent: initialSettings.minOwnershipPercent ?? 100,
+    minRecordingYear: initialSettings.minRecordingYear ?? 1965,
     isConverting: false,
     generatedFiles: [],
     convertError: null,
@@ -101,6 +102,7 @@ export function registerColumnMapper(Alpine) {
       }
       this.customText = createEmptyCustomText(this.targetColumns);
       this.minOwnershipPercent = settings.minOwnershipPercent ?? 100;
+      this.minRecordingYear = settings.minRecordingYear ?? 1965;
     },
 
     /**
@@ -280,6 +282,7 @@ export function registerColumnMapper(Alpine) {
       this.customText = createEmptyCustomText(this.targetColumns);
       this.ownershipColIndex = '';
       this.minOwnershipPercent = this.activeSettings.minOwnershipPercent ?? 100;
+      this.minRecordingYear = this.activeSettings.minRecordingYear ?? 1965;
       this.selectedPresetId = '';
       this.presetFeedback = '';
       this.revokeDownloadUrls();
@@ -329,6 +332,16 @@ export function registerColumnMapper(Alpine) {
             : Math.min(100, Math.max(0, parsedMinOwnership));
         this.minOwnershipPercent = minOwnership;
 
+        const parsedMinYear = Number(this.minRecordingYear);
+        const minYear =
+          this.minRecordingYear === '' ||
+          this.minRecordingYear === null ||
+          this.minRecordingYear === undefined ||
+          Number.isNaN(parsedMinYear)
+            ? 1965
+            : Math.min(9999, Math.max(1000, Math.trunc(parsedMinYear)));
+        this.minRecordingYear = minYear;
+
         const rawParsedData = typeof Alpine.raw === 'function' ? Alpine.raw(parsedData) : parsedData;
         const maxDataRows = Math.max(1, settings.maxRowsPerSheet - 1);
 
@@ -339,7 +352,7 @@ export function registerColumnMapper(Alpine) {
           mapping: numericMapping,
           options: {
             ownershipColIndex,
-            minYear: settings.minRecordingYear,
+            minYear,
             minOwnership,
             customTexts,
           },
@@ -348,7 +361,7 @@ export function registerColumnMapper(Alpine) {
         });
 
         const { files, stats } = response.payload;
-        this.conversionStats = stats ? { ...stats, minOwnership } : null;
+        this.conversionStats = stats ? { ...stats, minOwnership, minYear } : null;
         this.generatedFiles = files.map((file) => ({
           fileName: file.fileName,
           url: URL.createObjectURL(
