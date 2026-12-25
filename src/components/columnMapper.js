@@ -14,6 +14,17 @@ function createEmptyMapping(targetColumns) {
 }
 
 /**
+ * Create a fresh empty custom-text object keyed by target column key.
+ * @param {Array<{ key: string }>} targetColumns
+ * @returns {Record<string, string>}
+ */
+function createEmptyCustomText(targetColumns) {
+  return Object.fromEntries(targetColumns.map((col) => [col.key, '']));
+}
+
+const CUSTOM_TEXT_SENTINEL = '__custom__';
+
+/**
  * Convert array-of-strings UI mapping into arrays of numeric indices (or null) for excelWriter.
  * @param {Record<string, string[]>} mapping
  * @param {Array<{ key: string, defaultEmpty?: boolean }>} targetColumns
@@ -22,13 +33,19 @@ function createEmptyMapping(targetColumns) {
 function toNumericMapping(mapping, targetColumns) {
   const result = {};
   for (const col of targetColumns) {
-    if (col.defaultEmpty) {
+    const slots = Array.isArray(mapping[col.key]) ? mapping[col.key] : [];
+    if (col.defaultEmpty || slots[0] === CUSTOM_TEXT_SENTINEL) {
       result[col.key] = null;
       continue;
     }
-    const slots = Array.isArray(mapping[col.key]) ? mapping[col.key] : [];
     const indices = slots
-      .filter((val) => val !== '' && val !== null && val !== undefined)
+      .filter(
+        (val) =>
+          val !== '' &&
+          val !== CUSTOM_TEXT_SENTINEL &&
+          val !== null &&
+          val !== undefined
+      )
       .map(Number);
     result[col.key] = indices.length === 0 ? null : indices;
   }
@@ -45,6 +62,7 @@ export function registerColumnMapper(Alpine) {
     activeSettings: initialSettings,
     targetColumns: initialSettings.targetColumns,
     mapping: createEmptyMapping(initialSettings.targetColumns),
+    customText: createEmptyCustomText(initialSettings.targetColumns),
     ownershipColIndex: '',
     isConverting: false,
     generatedFiles: [],
@@ -80,6 +98,7 @@ export function registerColumnMapper(Alpine) {
           this.mapping[col.key] = [''];
         }
       }
+      this.customText = createEmptyCustomText(this.targetColumns);
     },
 
     /**
@@ -154,6 +173,7 @@ export function registerColumnMapper(Alpine) {
       }
 
       this.mapping = nextMapping;
+      this.customText = createEmptyCustomText(this.targetColumns);
       this.ownershipColIndex = nextOwnership;
       this.revokeDownloadUrls();
       this.convertError = null;
@@ -177,7 +197,13 @@ export function registerColumnMapper(Alpine) {
         if (col.defaultEmpty) continue;
         const slots = Array.isArray(this.mapping[col.key]) ? this.mapping[col.key] : [];
         const labels = slots
-          .filter((idx) => idx !== '' && idx !== null && idx !== undefined)
+          .filter(
+            (idx) =>
+              idx !== '' &&
+              idx !== CUSTOM_TEXT_SENTINEL &&
+              idx !== null &&
+              idx !== undefined
+          )
           .map((idx) => headerByIndex.get(String(idx))?.label)
           .filter((label) => Boolean(label));
         if (labels.length > 0) {
@@ -226,7 +252,7 @@ export function registerColumnMapper(Alpine) {
       for (const [key, slots] of Object.entries(this.mapping)) {
         if (!Array.isArray(slots)) continue;
         slots.forEach((value, i) => {
-          if (value === '') return;
+          if (value === '' || value === CUSTOM_TEXT_SENTINEL) return;
           if (key === targetKey && i === slotIndex) return;
           selectedElsewhere.add(String(value));
         });
@@ -249,6 +275,7 @@ export function registerColumnMapper(Alpine) {
 
     resetMapping() {
       this.mapping = createEmptyMapping(this.targetColumns);
+      this.customText = createEmptyCustomText(this.targetColumns);
       this.ownershipColIndex = '';
       this.selectedPresetId = '';
       this.presetFeedback = '';
@@ -274,6 +301,14 @@ export function registerColumnMapper(Alpine) {
         this.targetColumns = settings.targetColumns;
 
         const numericMapping = toNumericMapping(this.mapping, settings.targetColumns);
+        const customTexts = {};
+        for (const col of settings.targetColumns) {
+          const slots = this.mapping[col.key];
+          if (Array.isArray(slots) && slots[0] === CUSTOM_TEXT_SENTINEL) {
+            customTexts[col.key] =
+              typeof this.customText[col.key] === 'string' ? this.customText[col.key] : '';
+          }
+        }
         const ownershipColIndex =
           this.ownershipColIndex === '' ||
           this.ownershipColIndex === null ||
@@ -293,6 +328,7 @@ export function registerColumnMapper(Alpine) {
             ownershipColIndex,
             minYear: settings.minRecordingYear,
             minOwnership: settings.minOwnershipPercent,
+            customTexts,
           },
           maxDataRows,
           baseFileName: rawParsedData.fileName,

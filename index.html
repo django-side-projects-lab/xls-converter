@@ -127,16 +127,25 @@
                       <td>
                         <div class="mapper-slot-list">
                           <template x-for="(slot, slotIndex) in mapping[col.key]" :key="slotIndex">
-                            <div class="mapper-slot-row">
+                            <div
+                              class="mapper-slot-row"
+                              x-show="slotIndex === 0 || mapping[col.key][0] !== '__custom__'"
+                            >
                               <select
                                 class="mapper-select"
                                 x-model="mapping[col.key][slotIndex]"
-                                :disabled="col.defaultEmpty"
                                 :aria-label="col.label"
                               >
                                 <option value="">-- השאר ריק / לא ממופה --</option>
+                                <option
+                                  value="__custom__"
+                                  x-show="slotIndex === 0"
+                                  :disabled="slotIndex > 0"
+                                >
+                                  הוסף טקסט מותאם אישית
+                                </option>
                                 <template
-                                  x-for="h in availableHeadersFor(col.key, slotIndex)"
+                                  x-for="h in (col.defaultEmpty ? [] : availableHeadersFor(col.key, slotIndex))"
                                   :key="h.index"
                                 >
                                   <option
@@ -152,17 +161,27 @@
                                 class="mapper-slot-remove"
                                 title="הסר עמודת מקור"
                                 aria-label="הסר עמודת מקור"
-                                :disabled="col.defaultEmpty || mapping[col.key].length <= 1"
+                                :disabled="col.defaultEmpty || mapping[col.key][0] === '__custom__' || mapping[col.key].length <= 1"
                                 @click="removeMappingSlot(col.key, slotIndex)"
                               >
                                 &times;
                               </button>
                             </div>
                           </template>
+                          <input
+                            type="text"
+                            class="mapper-custom-text-input"
+                            x-show="mapping[col.key][0] === '__custom__'"
+                            x-model="customText[col.key]"
+                            placeholder="הזן טקסט מותאם אישית..."
+                            :aria-label="`טקסט מותאם אישית עבור ${col.label}`"
+                            dir="auto"
+                          />
                           <button
                             type="button"
                             class="mapper-slot-add"
-                            :disabled="col.defaultEmpty"
+                            x-show="mapping[col.key][0] !== '__custom__'"
+                            :disabled="col.defaultEmpty || mapping[col.key][0] === '__custom__'"
                             @click="addMappingSlot(col.key)"
                           >
                             + מזג עמודת מקור נוספת

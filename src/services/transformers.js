@@ -154,7 +154,7 @@ export const MAX_DATA_ROWS = 65535;
  * @returns {{ skipReason: 'before1965' | 'lowOwnership' } | { outputRow: Array<string> }}
  */
 function processSourceRow(row, targetColumns, mapping, options) {
-  const { ownershipColIndex = null, minYear = 1965, minOwnership = 100 } = options;
+  const { ownershipColIndex = null, minYear = 1965, minOwnership = 100, customTexts = {} } = options;
   const yearMapped = mapping?.recordingYear;
   const yearColIndex = Array.isArray(yearMapped) ? yearMapped[0] : yearMapped;
 
@@ -179,6 +179,11 @@ function processSourceRow(row, targetColumns, mapping, options) {
   }
 
   const outputRow = targetColumns.map((targetCol) => {
+    if (Object.prototype.hasOwnProperty.call(customTexts, targetCol.key)) {
+      const customVal = customTexts[targetCol.key];
+      return customVal === null || customVal === undefined ? '' : String(customVal);
+    }
+
     if (targetCol.defaultEmpty) {
       return '';
     }

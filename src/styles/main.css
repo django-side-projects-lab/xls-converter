@@ -322,6 +322,24 @@ p {
   border-color: #2563eb;
 }
 
+.mapper-custom-text-input {
+  width: 100%;
+  max-width: 24rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  color: #1f2937;
+  background-color: #ffffff;
+}
+
+.mapper-custom-text-input:focus {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+  border-color: #2563eb;
+}
+
 .mapper-slot-list {
   display: flex;
   flex-direction: column;
